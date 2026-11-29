@@ -49,6 +49,40 @@ describe('Migros Bank account: layout variants [R-IMPORT-087]', () => {
     expect(statement.entries[16]?.page).toBe(1)
   })
 
+  it('reads a statement whose closing notice follows the final balance on the same page [D-661]', () => {
+    const document = loadFixture('migros-bank-account')
+    // The notice and the greeting move from the last page up under "Solde final" on page 4.
+    moveLines(
+      document,
+      5,
+      [
+        { from: 612.25, to: 40 },
+        { from: 601.3, to: 34 },
+        { from: 590.4, to: 28 },
+        { from: 560.9, to: 22 },
+      ],
+      4,
+    )
+    const statement = parsed(document)
+    const skipped = statement.document.skipped.filter((line) => line.reason === 'closing notice')
+    expect(skipped.map((line) => [line.page, line.text])).toEqual([
+      [
+        4,
+        'Nous vous prions de vérifier cet extrait et de nous signaler toute incohérence dans un délai de 30 jours. Veuillez nous faire part',
+      ],
+      [
+        4,
+        'de vos réclamations relatives à des transactions par carte dans un délai de 30 jours, et celles relatives aux transactions TWINT',
+      ],
+      [4, 'dans un délai de 50 jours suivant le débit.'],
+      [4, 'Avec nos meilleures salutations'],
+    ])
+    expect({
+      ...statement.document,
+      skipped: statement.document.skipped.filter((line) => line.reason !== 'closing notice'),
+    }).toStrictEqual(expected)
+  })
+
   it('reads a booking day that starts on one page and ends on the next (the balance prints there)', () => {
     const statement = parsed(loadFixture('migros-bank-account'))
     const day = statement.entries.filter((entry) => entry.details.bookingDate === '2025-04-25')
