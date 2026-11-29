@@ -99,7 +99,7 @@ here too, so TWINT needs no source of its own.
 - **Last page**: the title line, then fixed text (check the statement within 30 days, card and
   TWINT claims), `Avec nos meilleures salutations`, `Banque Migros SA`, `Avis sans signature`. No
   table. When the last entries end high on a page, this text follows `Solde final` on that same
-  page instead, starting `Nous vous prions de vérifier cet extrait` (D-656).
+  page instead, starting `Nous vous prions de vérifier cet extrait` (D-661).
 
 ### The table
 

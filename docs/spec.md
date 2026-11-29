@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-651 rules (632 active, 0 planned), 24 conventions, 400 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
+651 rules (632 active, 0 planned), 28 conventions, 405 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -2952,18 +2952,40 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   - Source: owner-request
 - **C-SPEC-002** Generated files (`docs/spec.md` and the generated block of `CLAUDE.md`) are never edited by hand: change `spec/spec.json` and run `npm run spec:render`.
   _active · enforced by lint_
-  - Checked by: npm script `spec:check`; CI step `npm run spec:check` (.github/workflows/ci.yml, job frontend)
+  - Checked by: npm script `spec:check`; CI step `npm run spec:check` (.github/workflows/ci.yml, job checks)
   - Related: D-001
   - Source: owner-request
 - **C-SPEC-003** Every active rule or convention with enforcement `test` has a test whose description names its id, and no test names an id that is unknown or not active.
   _active · enforced by lint_
-  - Checked by: npm script `spec:check`; CI step `npm run spec:check` (.github/workflows/ci.yml, job frontend)
+  - Checked by: npm script `spec:check`; CI step `npm run spec:check` (.github/workflows/ci.yml, job checks)
   - Related: D-001, D-042
   - Source: owner-request
 - **C-SPEC-004** Ids are stable: never renumber or reuse one; retire a rule or supersede a decision instead of deleting it.
   _active · enforced by review_
   - Why: spec:check only notices an id that disappeared since the base commit (HEAD by default); it cannot tell a reused id from the original.
   - Source: owner-request
+
+### Continuous integration
+
+- **C-CI-001** A pull request into `dev` or `main` merges only when the `CI passed` job of `.github/workflows/ci.yml` succeeds. That workflow runs every check, every pgTAP file and every seed of the property walk included, split over parallel jobs so it finishes in about three minutes, and `CI passed` depends on every other job in it.
+  _active · enforced by review_
+  - Why: One required check that depends on the others: adding or renaming a job needs no change to the branch rule. The rule itself is a repository setting, which `docs/ci.md` describes.
+  - Related: D-656, C-CI-002
+  - Source: owner-request: CI on pull requests and on main, 2026-11-18
+- **C-CI-002** Every push to `main`, and a nightly schedule, runs `.github/workflows/main.yml`: the checks of `ci.yml` unsplit (the property walk's coverage thresholds included), the HTTP smoke test on the full local stack and a production-style build checked as a deploy checks it. A run on `main` is never cancelled. A check added to `ci.yml` is added to `main.yml` too.
+  _active · enforced by review_
+  - Related: D-656, C-CI-001
+  - Source: owner-request: CI on pull requests and on main, 2026-11-18
+- **C-CI-003** Code is formatted with Prettier (`npm run format:check` passes).
+  _active · enforced by lint_
+  - Checked by: npm script `format:check`; CI step `npm run format:check` (.github/workflows/ci.yml, job checks)
+  - Related: C-CI-001
+  - Source: owner-request: CI on pull requests and on main, 2026-11-18
+- **C-CI-004** Feature pull requests target `dev`, never `main`. A release is the merge of the one `dev` → `main` pull request that `.github/workflows/release-pr.yml` keeps open, with a merge commit (not squash or rebase). A fix that had to go straight to `main` is merged back into `dev` right after.
+  _active · enforced by review_
+  - Why: `main` is what is live: every push to it deploys (D-657). Work waits on `dev` until it is released, and the release pull request lists it. A squash or rebase merge of `dev` into `main` would leave the two branches with different histories, so `dev` would look unreleased forever.
+  - Related: D-660, D-657, C-CI-001
+  - Source: owner-request: dev branch, release pull request and a version tag on every deploy, 2026-11-23
 
 ## Decisions
 
@@ -3019,7 +3041,7 @@ dist/ is served as static files by Infomaniak Apache web hosting. public/.htacce
 
 Source: CLAUDE.md: Stack; code: public/.htaccess
 
-### D-005 Manual deploy workflow, gated by the CI checks (accepted)
+### D-005 Manual deploy workflow, gated by the CI checks (superseded by D-657)
 
 The Deploy GitHub workflow runs only when started by hand. It checks the variables and the CSP, runs lint, typecheck and tests, builds, and syncs dist/ to the site folder with rsync over SSH. A rollback is a deploy of an earlier ref.
 
@@ -8044,7 +8066,7 @@ Related: R-AUTH-530, R-AUTH-025
 
 Source: owner-request: coordinator brief for the final fix round after the household walk-through, 2026-11-17
 
-### D-636 The hosted migrations are checked by hand before a deploy, not by the Deploy workflow (accepted)
+### D-636 The hosted migrations are checked by hand before a deploy, not by the Deploy workflow (superseded by D-658)
 
 docs/deployment.md makes "npx supabase migration list --remote" and "npx supabase db push --remote --dry-run" a numbered manual step before every deployment (and before the first one), because the Deploy workflow builds and uploads the app without knowing whether the hosted database has the release's migrations. No database credential or access token is added to CI. Backups are the owner's own data-only dumps (auth, public and private schemas, without the migration-filled private.period_keyed_tables), restored onto a project whose migrations were pushed first, as rehearsed on the local stack.
 
@@ -8276,7 +8298,7 @@ Related: Q-357, R-ACCOUNT-555, R-ACCOUNT-562
 
 Source: owner-request: coordinator brief for the screens fixes, 2026-11-17
 
-### D-656 The Migros Bank account statement may end its table with the closing notice on the same page (accepted)
+### D-661 The Migros Bank account statement may end its table with the closing notice on the same page (accepted)
 
 After Solde final, a line starting “Nous vous prions de vérifier cet extrait” ends the table: it and the rest of that page (the notice and the greeting) are kept as skipped lines and never become entries. Any other line after Solde final still refuses the statement.
 
@@ -8319,6 +8341,83 @@ Under the four tiles, in small muted text with a scale icon, one sentence per di
 Related: D-618, R-ACCOUNT-557, R-ACCOUNT-520
 
 Source: owner-request: coordinator brief for the screens round after database round 5, 2026-11-17
+
+### D-656 Pull request CI runs every check split in parallel; main runs it unsplit, plus the slow checks (accepted)
+
+Pull requests run every check, every pgTAP file included, in parallel jobs: the frontend checks, the unit tests in three shards, the database checks with every pgTAP file but the property walk, and the property walk in four jobs of two seeds each (the setting `budget_tests.prop_shard`). Every invariant of the walk is checked on every seed; its coverage thresholds, which count the walks of all seeds together, are skipped on a split run. After a merge into `main` and every night, `main.yml` runs the same checks unsplit, so the coverage thresholds run there, plus the HTTP smoke test and a production-style build. The `CI passed` job is the one required check.
+
+**Why:** Pull request CI took about seven minutes, five of them one pgTAP file (the property walk, eight independent seeds of 320 steps). The owner wants a fast pull request CI that still runs every test, and allows a longer one after the merge.
+
+**Rejected:**
+
+- Running the concurrency and property tests only on main: faster, but a broken race guard or invariant would reach main before anything noticed (the owner chose the split instead).
+- Fewer steps or seeds on pull requests: a weaker walk than the one main runs, for every pull request.
+- Coverage thresholds scaled to each split run's share of the seeds: each seed exercises different operations, so a share can fall below its part of a threshold while the whole walk meets it.
+- Adding up the split runs' counts in a later job: the thresholds would be written twice, in SQL and in the job.
+
+Related: C-CI-001, C-CI-002, C-LOGIC-002
+
+Source: owner-request: CI on pull requests and on main, 2026-11-18
+
+### D-657 Deploy on every green push to main, over FTPS with an FTP-only user (accepted)
+
+The Deploy workflow runs by itself once the Main workflow succeeds for a push to main (never for its nightly or manual runs), and by hand with a ref (an earlier commit of main is the rollback path) and a dry-run option. Only a commit on main is uploaded; any other run is a dry run, and an automatic run whose commit is no longer main's tip leaves the upload to the newer commit's run. It keeps the checks of D-005 (variables, CSP before and after the build, lint, typecheck, tests, build output, one deploy at a time) and uploads dist/ with lftp over FTPS (TLS forced, certificate verified) as an FTP-only user locked to the site folder: new files of assets/ only, the other files written over in place, index.html, then version.json, then a delete pass that keeps .well-known/, .user.ini and .infomaniak-maintenance.html. Secrets and variables are repository-level; there is no production environment.
+
+**Why:** The owner wants every Infomaniak site to release on push to main the same way (race-tracker). A user that only reaches this site's folder limits what a leaked secret can touch; the upload order means a visitor never gets a page whose assets are missing.
+
+**Rejected:**
+
+- rsync over SSH (D-005): an SSH user reaches the whole hosting, and the workflow never ran.
+- A production environment restricted to main: dry runs from another branch could not read the server.
+
+Related: D-005, D-022, D-658
+
+Source: owner-request: automatic FTPS deploys for every Infomaniak site, like race-tracker, 2026-11-22; code: .github/workflows/deploy.yml
+
+### D-658 The Deploy workflow refuses a release whose migrations differ from the live one (accepted)
+
+Each deploy writes /version.json (the commit it was built from) after index.html. Before building, the workflow reads the live /version.json and compares supabase/migrations/ between that commit and the one it deploys; when they differ, or the live commit is unknown, a real deploy stops unless the run is started by hand with "Schema pushed" ticked, after the hosted migrations were checked (docs/deployment.md, step 10). No database credential or access token is in CI. Backups stay the owner's own data-only dumps (auth, public and private schemas, without the migration-filled private.period_keyed_tables), restored onto a project whose migrations were pushed first.
+
+**Why:** An automatic deploy would otherwise ship a frontend ahead of its schema (D-006) with nobody running the manual check of D-636; comparing commits needs no secret.
+
+**Rejected:**
+
+- A CI job that pushes or checks the hosted migrations: it needs the database password or a Supabase access token in CI.
+- Keeping the check manual only (D-636): automatic deploys skip it.
+
+Related: D-006, D-636, D-657
+
+Source: owner-request: automatic FTPS deploys for every Infomaniak site, like race-tracker, 2026-11-22; code: .github/workflows/deploy.yml
+
+### D-659 http:// is redirected to https:// in .htaccess (accepted)
+
+public/.htaccess sends every plain http:// request to the same address over https:// (301), before every other rewrite rule. A request counts as insecure only when Apache saw no TLS (%{HTTPS} off) and the proxy did not report https (X-Forwarded-Proto). /version.json is served with Cache-Control: no-cache.
+
+**Why:** The Infomaniak Manager no longer has a "force HTTPS" switch, and http://budget.jacquatjonathan.ch answered 200. Infomaniak may terminate TLS in a proxy, so checking only %{HTTPS} could loop.
+
+**Rejected:**
+
+- Checking %{HTTPS} alone: may redirect forever behind a TLS proxy.
+
+Related: D-004
+
+Source: owner-request: automatic FTPS deploys for every Infomaniak site, like race-tracker, 2026-11-22; code: public/.htaccess
+
+### D-660 Work collects on a dev branch; every successful deploy tags the live commit vX.Y.Z (accepted)
+
+Feature pull requests merge into a long-lived `dev` branch (C-CI-004). On every push to `dev`, `release-pr.yml` opens the `dev` → `main` pull request titled "Release", or updates its description, listing the pull requests merged into `dev` that `main` lacks. Merging it is the release: the push to `main` deploys as before (D-657). The Deploy workflow's last job, which runs only when the upload succeeded, tags the deployed commit with an annotated tag `vX.Y.Z`: a patch bump from the highest `v*` tag, a minor or major bump when a pull request merged into `main` since the last released commit has the label `minor` or `major`, and `v0.1.0` when there is no tag yet. A rollback to an older commit gets a new patch tag. Dry runs, skipped runs and failed uploads tag nothing. No GitHub Release is made. `ci.yml` also runs on pushes to `dev`, so the release pull request, opened with the workflow token (which starts no pull_request run), has its checks.
+
+**Why:** The owner's repository dashboard reads which version is live from the highest version tag, and counts what is not released yet from the open release pull request. Pushing to `main` still deploys, so nothing changes on the hosting side.
+
+**Rejected:**
+
+- release-please: it makes GitHub Releases and release commits; only a tag that names what is live is wanted.
+- Tagging before or during the upload: a failed upload would leave a tag for a version that is not live.
+- Tagging in the deploy job itself: its build and tests would run with a token that can write to the repository.
+
+Related: D-657, C-CI-004, C-CI-001
+
+Source: owner-request: dev branch, release pull request and a version tag on every deploy, 2026-11-23; code: .github/workflows/release-pr.yml; code: .github/workflows/deploy.yml
 
 ## Open questions
 

@@ -49,7 +49,7 @@ describe('Migros Bank account: layout variants [R-IMPORT-087]', () => {
     expect(statement.entries[16]?.page).toBe(1)
   })
 
-  it('reads a statement whose closing notice follows the final balance on the same page [D-656]', () => {
+  it('reads a statement whose closing notice follows the final balance on the same page [D-661]', () => {
     const document = loadFixture('migros-bank-account')
     // The notice and the greeting move from the last page up under "Solde final" on page 4.
     moveLines(

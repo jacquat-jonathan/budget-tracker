@@ -295,7 +295,7 @@ export function parseMigrosAccount(pages: PageLines[]): MigrosAccountParse {
 
     for (const [index, line] of table.lines.entries()) {
       if (finalBalance !== null) {
-        // D-656: the bank's closing notice may follow Solde final on the same page; it ends the
+        // D-661: the bank's closing notice may follow Solde final on the same page; it ends the
         // table. Anything else after Solde final still refuses the statement.
         if (!CLOSING_NOTICE.test(line.text)) t.fail('unexpected-line', line)
         for (const notice of table.lines.slice(index)) {
