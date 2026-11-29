@@ -59,6 +59,7 @@ export const MIGROS_ACCOUNT_TITLE =
 export const MIGROS_ACCOUNT_HEADING = ['Date', 'Texte', 'Valeur', 'Débits', 'Crédits', 'Solde CHF']
 
 const PAGE_FOOTER = /^Page \d+ \/ \d+$/
+const CLOSING_NOTICE = /^Nous vous prions de vérifier cet extrait\b/
 const SHORT_DATE_AT_END = /^(.*) (\d{2}\.\d{2}\.\d{2})$/
 const AMOUNT_TEXT = String.raw`[\d'’]+\.\d{2}`
 const CARD_ENTRY = new RegExp(
@@ -292,11 +293,19 @@ export function parseMigrosAccount(pages: PageLines[]): MigrosAccountParse {
     tableSeen = true
     const { columns } = table
 
-    for (const line of table.lines) {
+    for (const [index, line] of table.lines.entries()) {
+      if (finalBalance !== null) {
+        // D-656: the bank's closing notice may follow Solde final on the same page; it ends the
+        // table. Anything else after Solde final still refuses the statement.
+        if (!CLOSING_NOTICE.test(line.text)) t.fail('unexpected-line', line)
+        for (const notice of table.lines.slice(index)) {
+          skipped.push({ page: notice.page, text: notice.text, reason: 'closing notice' })
+        }
+        break
+      }
+
       const cell = cells(line, columns)
       const amountCount = [cell.debit, cell.credit].filter((amount) => amount !== null).length
-
-      if (finalBalance !== null) t.fail('unexpected-line', line)
 
       if (!cell.date && cell.text === 'Report à nouveau') {
         if (

@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-651 rules (632 active, 0 planned), 24 conventions, 399 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
+651 rules (632 active, 0 planned), 24 conventions, 400 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -8275,6 +8275,21 @@ Q-357 stays as the owner left it: "from now" is the start of the current period,
 Related: Q-357, R-ACCOUNT-555, R-ACCOUNT-562
 
 Source: owner-request: coordinator brief for the screens fixes, 2026-11-17
+
+### D-656 The Migros Bank account statement may end its table with the closing notice on the same page (accepted)
+
+After Solde final, a line starting “Nous vous prions de vérifier cet extrait” ends the table: it and the rest of that page (the notice and the greeting) are kept as skipped lines and never become entries. Any other line after Solde final still refuses the statement.
+
+**Why:** The sample put the closing notice on a page of its own, but a real statement whose last entries end high on a page prints it under Solde final, and the parser refused it as an unexpected line. The totals and balances are already checked by then (R-IMPORT-088), so nothing after Solde final can change what is imported.
+
+**Rejected:**
+
+- Skipping every line after Solde final: a changed layout would no longer be noticed.
+- Matching the whole notice text: the bank rewording its delays would refuse every statement.
+
+Related: R-IMPORT-087, R-IMPORT-088
+
+Source: owner-request: a real April statement refused with an unexpected line on its last page, 2026-11-29
 
 ### D-654 A moved transaction is said once, as a move (accepted)
 
