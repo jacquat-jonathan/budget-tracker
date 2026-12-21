@@ -375,6 +375,7 @@ describe('the transfer form’s wording [R-ACCOUNT-315] [R-ACCOUNT-550]', () => 
 describe('the same wording in French [R-ACCOUNT-552] [R-ACCOUNT-562]', () => {
   const fr = (key: ParseKeys, options: Record<string, unknown> = {}) =>
     i18n.t(key, { lng: 'fr', ...options })
+  beforeAll(() => i18n.loadLanguages('fr'))
   it('says a payday, days after it, and an income no longer followed', () => {
     expect(fr('transfers.occurrence.incomePaydayOn', { income: 'Ben' })).toBe(
       'au jour de paie de «\u202fBen\u202f»',
