@@ -9,7 +9,12 @@ import type { Tables } from '@/lib/database.types'
 import { BUDGET_ID, categoriesDb, transactionRow } from '@/test/budget-fixtures'
 import { plannedRow, rpcError, stagedPart, writtenPart, type MockDb } from '@/test/mock-db'
 import { renderRoutes } from '@/test/render'
-import { FIXTURE_NAMES, loadFixture, type FixtureName } from '@/test/statement-fixtures'
+import {
+  FIXTURE_NAMES,
+  loadFixture,
+  replaceText,
+  type FixtureName,
+} from '@/test/statement-fixtures'
 import { createSupabaseMock, fakeSession } from '@/test/supabase-mock'
 
 const mock = vi.hoisted(() => ({
@@ -149,6 +154,38 @@ describe('importing a PDF statement, from its text to the rows sent [R-IMPORT-00
       'is 0.00: there is nothing to import',
     )
   })
+})
+
+describe('a statement with card entries read only in part [R-IMPORT-534]', () => {
+  it(
+    'says so before the import, with every line of the entry, and sends none of those lines',
+    async () => {
+      const document = loadFixture('migros-bank-account')
+      replaceText(
+        document,
+        1,
+        '498765******2031 Montant: CHF 2.01',
+        '498765******2031 Montant: CHF 1.01 SECRET commission CHF 1.00',
+      )
+      const parsed = parseStatementText(document)
+      if (!parsed.ok) throw new Error('fixture refused')
+      mock.read = () => Promise.resolve(parsed)
+      const db = categoriesDb()
+      open(db)
+      await choosePdf()
+      const warning = await screen.findByTestId('partly-read')
+      expect(warning).toHaveTextContent('1 entry could not be read completely')
+      expect(warning).toHaveTextContent('page 1')
+      expect(warning).toHaveTextContent('Achat Petrol Alpina 31.03.2025 10:04 Carte:')
+      expect(warning).toHaveTextContent('Montant: CHF 1.01 SECRET commission CHF 1.00')
+      await userEvent.click(await importButtonReady())
+      await screen.findByTestId('import-result')
+      expect(JSON.stringify(db.rpc.preview_import_part.mock.calls)).not.toContain('SECRET')
+      expect(JSON.stringify(db.rpc.import_transactions.mock.calls)).not.toContain('SECRET')
+      expect(JSON.stringify(Object.entries(localStorage))).not.toContain('SECRET')
+    },
+    WHOLE_STATEMENT_MS,
+  )
 })
 
 describe('a refused statement [R-IMPORT-085] [R-IMPORT-320]', () => {

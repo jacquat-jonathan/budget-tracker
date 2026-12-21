@@ -40,7 +40,7 @@ export const importEn = {
     title: 'This statement cannot be imported',
     nothingSent: 'Nothing was sent to your budget.',
     another: 'Choose another file',
-    lineLabel: 'The line in question (shown on this device only):',
+    lineLabel: 'The text in question (shown on this device only):',
   },
   refusal: {
     'no-text-layer':
@@ -149,6 +149,12 @@ export const importEn = {
     entries_other: '{{count}} entries',
     addsUp_one: 'The statement adds up: {{count}} control checked.',
     addsUp_other: 'The statement adds up: {{count}} controls checked.',
+    partlyRead: {
+      title_one: '{{count}} entry could not be read completely',
+      title_other: '{{count}} entries could not be read completely',
+      help: 'The end of the text is not in a form this import knows. The date, merchant and amount were read, and the statement’s totals match, but the rest (card, fee, foreign currency) may be missing. Compare with your PDF before importing. These lines are shown on this device only.',
+      entry: 'Entry {{n}}, page {{page}}',
+    },
     notSentTitle: 'Not sent',
     notSent: {
       'zero-amount': 'Entry {{n}} is 0.00: there is nothing to import.',
