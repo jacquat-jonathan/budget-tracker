@@ -188,7 +188,8 @@ async function readPages(version: string, pdf: PdfDocument): Promise<TextLoadRes
         total += 1
       }
       if (items.length > MAX_ITEMS_PER_PAGE || total > MAX_ITEMS_PER_DOCUMENT) {
-        void reader.cancel().catch(() => undefined)
+        // The stream is left as it is: the caller terminates the worker at once, and pdf.js
+        // throws on text that arrives after a cancel.
         return refuse(tooManyItems(items.length > MAX_ITEMS_PER_PAGE ? pageNumber : null))
       }
     }
