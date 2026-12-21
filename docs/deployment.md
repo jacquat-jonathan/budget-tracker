@@ -294,7 +294,7 @@ Run workflow, or `gh workflow run Deploy` with `-f dry_run=true`, `-f schema_pus
 
 It checks the variables and secrets and that the CSP allows `VITE_SUPABASE_URL`, compares the
 migrations with the live release (step 10), runs `npm run lint`, `npm run typecheck` and
-`npm test`, builds with the variables of step 8, writes `dist/version.json`, checks the built
+`npm test` when started by hand (an automatic run follows a green Main run of the same commit), builds with the variables of step 8, writes `dist/version.json`, checks the built
 `dist/.htaccess` again and uploads `dist/` with lftp over FTPS (TLS forced, certificate
 verified), in this order, so a visitor never gets a page whose files are missing:
 
@@ -452,8 +452,8 @@ git tag -l 'v*' --sort=-v:refname | head -3   # live version first
 ```
 
 **A fix that cannot wait** may go straight to `main` through a pull request into `main`; merge
-`main` back into `dev` right after (`git switch dev && git pull && git merge origin/main && git
-push`), or the next Release pull request conflicts.
+`main` back into `dev` right after with a pull request (`gh pr create --base dev --head main`), or
+the next Release pull request conflicts. `dev` accepts no direct push.
 
 **One-time setup (owner):**
 

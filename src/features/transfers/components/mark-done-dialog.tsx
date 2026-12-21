@@ -47,13 +47,11 @@ type DoneMutation = UseMutationResult<
  * today in the current period, else the due date; never after today.
  */
 export function MarkDoneDialog({
-  budgetId,
   row,
   period,
   mutation,
   onClose,
 }: {
-  budgetId: string
   row: ChecklistRow | null
   period: PeriodSummary | null
   mutation: DoneMutation
@@ -85,13 +83,7 @@ export function MarkDoneDialog({
                 })}
               </DialogDescription>
             </DialogHeader>
-            <DoneForm
-              budgetId={budgetId}
-              row={row}
-              period={period}
-              mutation={mutation}
-              onClose={onClose}
-            />
+            <DoneForm row={row} period={period} mutation={mutation} onClose={onClose} />
           </>
         )}
       </DialogContent>
@@ -105,7 +97,6 @@ function DoneForm({
   mutation,
   onClose,
 }: {
-  budgetId: string
   row: ChecklistRow
   period: PeriodSummary | null
   mutation: DoneMutation

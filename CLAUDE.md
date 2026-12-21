@@ -119,6 +119,8 @@ without saying so.
   → `main` pull request that `.github/workflows/release-pr.yml` keeps open, with a merge
   commit (not squash or rebase). A fix that had to go straight to `main` is merged back into
   `dev` right after. (`C-CI-004`, review)
+- A released migration is never changed, renamed or deleted, and a new one sorts after every
+  released one. Released means present in the highest `vX.Y.Z` tag. (`C-CI-005`, lint)
 <!-- END GENERATED: conventions -->
 
 ## Checks

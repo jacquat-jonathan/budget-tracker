@@ -361,7 +361,6 @@ export function Checklist({
         </div>
       )}
       <MarkDoneDialog
-        budgetId={budgetId}
         row={doneRow}
         period={period ?? null}
         mutation={marks.done}

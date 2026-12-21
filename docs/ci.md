@@ -14,7 +14,7 @@ minutes instead of seven:
 
 | Job | What it runs |
 |---|---|
-| Checks | `spec:check`, `format:check`, `lint`, `typecheck`, `build`, the CSP check on `public/.htaccess` |
+| Checks | `spec:check`, `db:check-migrations`, `format:check`, `lint`, `typecheck`, `build`, the CSP check on `public/.htaccess` |
 | Unit tests (1/3 to 3/3) | `vitest run --shard=k/3`; the three together run every test file once |
 | Database | migrations from scratch, `db lint`, advisors, the generated types diff, every pgTAP file but `70_properties` |
 | Property walk (1/4 to 4/4) | `00_helpers` and `70_properties`, two of the eight seeds each |
@@ -29,13 +29,13 @@ walks of all eight seeds together. `main.yml` checks them.
 
 A new push to a pull request cancels the run it makes stale.
 
-### Making it required (owner, once)
+### Required to merge
 
-Settings > Rules > Rulesets > New branch ruleset, target `main` and `dev`, "Require a pull
-request before merging" and "Require status checks to pass", add the check **CI passed** (it
-must have run once to be listed). For `main`, allow merge commits: the Release pull request is
-merged with one. Only that check needs to be named: it depends on all the others, so jobs can be
-added or renamed without changing the rule, as long as they are listed in its `needs`.
+Two rulesets (Settings > Rules > Rulesets), **Protect main** and **Protect dev**, active since
+2026-12-21: a pull request and the check **CI passed** are required, and neither branch can be
+force-pushed or deleted. `main` accepts merge commits only, for the Release pull request. Only
+that one check is named: it depends on all the others, so jobs can be added or renamed without
+changing the rule, as long as they are listed in its `needs`.
 
 ## After a merge, and every night: `.github/workflows/main.yml`
 
@@ -43,7 +43,8 @@ Allowed to be slow; never cancelled, so every merge commit is checked.
 
 | Job | What it runs |
 |---|---|
-| Frontend | everything the Checks and Unit tests jobs run, unsplit, then a production-style build (placeholder `VITE_` values) whose `dist/index.html`, `dist/.htaccess` and shipped CSP are checked as `deploy.yml` checks them |
+| Unit tests | every test file, unsplit, with coverage (the figures are in the run's summary; no threshold) |
+| Frontend | everything the Checks job runs, then a production-style build (placeholder `VITE_` values) whose `dist/index.html`, `dist/.htaccess` and shipped CSP are checked as `deploy.yml` checks them |
 | Database | migrations, `db lint`, advisors, types diff, then every pgTAP file in one database, unsplit: the property walk's coverage thresholds run here |
 | HTTP smoke test | the full local stack (`supabase start`) and `npm run db:smoke` |
 

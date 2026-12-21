@@ -25,13 +25,14 @@ env:
 
 jobs:
   frontend:
-    name: Frontend (spec, format, lint, typecheck, tests, production build)
+    name: Frontend (spec, format, lint, typecheck, production build)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -40,10 +41,10 @@ jobs:
 
       - run: npm ci
       - run: npm run spec:check
+      - run: npm run db:check-migrations
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
 
       - name: Content-Security-Policy allows a Supabase project
         run: node .github/scripts/check-csp.mjs public/.htaccess https://example.supabase.co
@@ -60,6 +61,28 @@ jobs:
           test -f dist/index.html || { echo "::error::dist/index.html is missing"; exit 1; }
           test -f dist/.htaccess || { echo "::error::dist/.htaccess is missing"; exit 1; }
           node .github/scripts/check-csp.mjs dist/.htaccess https://example.supabase.co
+
+  # A job of its own, so a slow runner does not run out of time on everything at once.
+  unit:
+    name: Unit tests (unsplit, with coverage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npm run test:coverage
+      - name: Coverage in the run's summary
+        run: |
+          jq -r '.total | "Lines \(.lines.pct)%, branches \(.branches.pct)%, functions \(.functions.pct)%"' \
+            coverage/coverage-summary.json | tee -a "$GITHUB_STEP_SUMMARY"
 
   database:
     name: Database (migrations, lint, advisors, types, every pgTAP test unsplit)

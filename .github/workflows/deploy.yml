@@ -173,12 +173,13 @@ jobs:
       - if: steps.plan.outputs.skip != 'true'
         run: npm ci
 
-      # The same frontend checks as CI, so a manual run on a broken ref cannot ship it.
-      - if: steps.plan.outputs.skip != 'true'
+      # The same frontend checks as CI, so a manual run on a broken ref cannot ship it. An
+      # automatic run follows a green Main run of this very commit: not repeated.
+      - if: steps.plan.outputs.skip != 'true' && github.event_name == 'workflow_dispatch'
         run: npm run lint
-      - if: steps.plan.outputs.skip != 'true'
+      - if: steps.plan.outputs.skip != 'true' && github.event_name == 'workflow_dispatch'
         run: npm run typecheck
-      - if: steps.plan.outputs.skip != 'true'
+      - if: steps.plan.outputs.skip != 'true' && github.event_name == 'workflow_dispatch'
         run: npm test
 
       - name: Build

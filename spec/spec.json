@@ -15026,6 +15026,21 @@
       "status": "accepted",
       "related": ["D-656"],
       "source": ["owner-request: project audit, all steps, 2026-12-21", "code: .nvmrc"]
+    },
+    {
+      "id": "D-665",
+      "title": "The first deployment has happened: the freeze of D-450 is in force, and checked",
+      "decision": "The app has been live since v0.1.0 (2026-11-23). Every migration present in a release is frozen and every database change is a new file; `npm run db:check-migrations` compares the folder with the highest version tag in CI (C-CI-005). The chain up to v0.1.0 still only works as a whole, applied in one push.",
+      "why": "D-450 allowed in-place corrections until the first deployment and froze the files from then on. Only the written rule guarded it.",
+      "rejected": [
+        "Comparing with `main`: a merge into it is not yet a release, and a failed deploy would freeze files that never reached the database."
+      ],
+      "status": "accepted",
+      "related": ["D-450", "D-658", "C-CI-005"],
+      "source": [
+        "owner-request: project audit, all steps, 2026-12-21",
+        "code: scripts/db/check-migrations.mjs"
+      ]
     }
   ],
   "conventions": [
@@ -15309,6 +15324,28 @@
       "source": [
         "owner-request: dev branch, release pull request and a version tag on every deploy, 2026-11-23"
       ]
+    },
+    {
+      "id": "C-CI-005",
+      "area": "ci",
+      "statement": "A released migration is never changed, renamed or deleted, and a new one sorts after every released one. Released means present in the highest `vX.Y.Z` tag.",
+      "rationale": "The hosted database has already run the released files: an edit would never reach it, and the repository would no longer describe it.",
+      "status": "active",
+      "enforcement": "lint",
+      "checks": [
+        {
+          "kind": "npm-script",
+          "name": "db:check-migrations"
+        },
+        {
+          "kind": "ci-step",
+          "workflow": ".github/workflows/ci.yml",
+          "job": "checks",
+          "step": "npm run db:check-migrations"
+        }
+      ],
+      "related": ["C-CI-001"],
+      "source": ["owner-request: project audit, all steps, 2026-12-21"]
     }
   ],
   "openQuestions": [

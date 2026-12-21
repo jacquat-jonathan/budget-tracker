@@ -49,6 +49,19 @@ export default defineConfig(({ mode }) => {
       // Local agent worktrees (.claude/worktrees, git-ignored) hold copies of the tests.
       exclude: [...configDefaults.exclude, '.claude/**'],
       css: false,
+      // `npm run test:coverage`: a measure to find gaps with, no threshold.
+      coverage: {
+        provider: 'v8',
+        reporter: ['text-summary', 'json-summary', 'html'],
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: [
+          'src/**/*.test.{ts,tsx}',
+          'src/test/**',
+          'src/components/ui/**',
+          'src/locales/**',
+          'src/lib/database.types.ts',
+        ],
+      },
       env: {
         // A non-UTC zone with summer time, so date tests catch time-zone shifts.
         TZ: 'Europe/Zurich',

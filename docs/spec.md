@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-653 rules (634 active, 0 planned), 28 conventions, 408 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
+653 rules (634 active, 0 planned), 29 conventions, 409 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -2996,6 +2996,12 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   - Why: `main` is what is live: every push to it deploys (D-657). Work waits on `dev` until it is released, and the release pull request lists it. A squash or rebase merge of `dev` into `main` would leave the two branches with different histories, so `dev` would look unreleased forever.
   - Related: D-660, D-657, C-CI-001
   - Source: owner-request: dev branch, release pull request and a version tag on every deploy, 2026-11-23
+- **C-CI-005** A released migration is never changed, renamed or deleted, and a new one sorts after every released one. Released means present in the highest `vX.Y.Z` tag.
+  _active · enforced by lint_
+  - Why: The hosted database has already run the released files: an edit would never reach it, and the repository would no longer describe it.
+  - Checked by: npm script `db:check-migrations`; CI step `npm run db:check-migrations` (.github/workflows/ci.yml, job checks)
+  - Related: C-CI-001
+  - Source: owner-request: project audit, all steps, 2026-12-21
 
 ## Decisions
 
@@ -8474,6 +8480,20 @@ The Node version is written once, in `.nvmrc` (24). Every workflow reads it (`no
 Related: D-656
 
 Source: owner-request: project audit, all steps, 2026-12-21; code: .nvmrc
+
+### D-665 The first deployment has happened: the freeze of D-450 is in force, and checked (accepted)
+
+The app has been live since v0.1.0 (2026-11-23). Every migration present in a release is frozen and every database change is a new file; `npm run db:check-migrations` compares the folder with the highest version tag in CI (C-CI-005). The chain up to v0.1.0 still only works as a whole, applied in one push.
+
+**Why:** D-450 allowed in-place corrections until the first deployment and froze the files from then on. Only the written rule guarded it.
+
+**Rejected:**
+
+- Comparing with `main`: a merge into it is not yet a release, and a failed deploy would freeze files that never reached the database.
+
+Related: D-450, D-658, C-CI-005
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: scripts/db/check-migrations.mjs
 
 ## Open questions
 
