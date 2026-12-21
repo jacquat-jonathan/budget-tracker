@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-656 rules (637 active, 0 planned), 29 conventions, 414 decisions, 58 open questions. 0 rules and conventions are marked **TEST PENDING**.
+657 rules (638 active, 0 planned), 29 conventions, 415 decisions, 58 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -348,6 +348,11 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   - Why: A deploy replaces the files an open tab still refers to.
   - Related: R-APP-532, D-670
   - Source: owner-request: project audit, all steps, 2026-12-21; code: src/components/page-load-boundary.tsx
+- **R-APP-542** An unexpected error in the deployed app is reported to the household's own database: the release, the page without ids or parameters, the error's type, its message without digits and quoted text, and code locations. Never an amount, a name or an address. Only a signed-in member can report, 20 a day at most; nobody can read the reports through the app; they are deleted after 90 days.
+  _active · enforced by test · F-SHELL_
+  - Why: An error page was only written to the visitor's own console.
+  - Related: D-671
+  - Source: owner-request: project audit, all steps, 2026-12-21; code: src/lib/error-report.ts
 
 ### Accounts and sign-in
 
@@ -8580,6 +8585,21 @@ Source: owner-request: project audit, all steps, 2026-12-21
 Related: D-657, R-APP-541
 
 Source: owner-request: project audit, all steps, 2026-12-21; code: .github/scripts/keep-live-assets.mjs
+
+### D-671 Error reports go to the app's own database, redacted in the browser (accepted)
+
+The error page and uncaught errors call `report_client_error`, which writes `private.client_errors`. The owner reads it in the Supabase dashboard (docs/deployment.md).
+
+**Why:** No other party receives anything about the household, and there is no account, key or Content-Security-Policy exception to manage.
+
+**Rejected:**
+
+- Sentry or a similar service: a third party in a budget app, for two people's errors.
+- Accepting reports from signed-out visitors: anyone could fill the table.
+
+Related: R-APP-542, D-006
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: supabase/migrations/20261222110000_client_errors.sql
 
 ## Open questions
 

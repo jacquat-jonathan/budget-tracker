@@ -9018,6 +9018,20 @@
       ]
     },
     {
+      "id": "R-APP-542",
+      "area": "app",
+      "statement": "An unexpected error in the deployed app is reported to the household's own database: the release, the page without ids or parameters, the error's type, its message without digits and quoted text, and code locations. Never an amount, a name or an address. Only a signed-in member can report, 20 a day at most; nobody can read the reports through the app; they are deleted after 90 days.",
+      "rationale": "An error page was only written to the visitor's own console.",
+      "feature": "F-SHELL",
+      "status": "active",
+      "enforcement": "test",
+      "related": ["D-671"],
+      "source": [
+        "owner-request: project audit, all steps, 2026-12-21",
+        "code: src/lib/error-report.ts"
+      ]
+    },
+    {
       "status": "active",
       "enforcement": "test",
       "id": "R-IMPORT-531",
@@ -15150,6 +15164,22 @@
       "source": [
         "owner-request: project audit, all steps, 2026-12-21",
         "code: .github/scripts/keep-live-assets.mjs"
+      ]
+    },
+    {
+      "id": "D-671",
+      "title": "Error reports go to the app's own database, redacted in the browser",
+      "decision": "The error page and uncaught errors call `report_client_error`, which writes `private.client_errors`. The owner reads it in the Supabase dashboard (docs/deployment.md).",
+      "why": "No other party receives anything about the household, and there is no account, key or Content-Security-Policy exception to manage.",
+      "rejected": [
+        "Sentry or a similar service: a third party in a budget app, for two people's errors.",
+        "Accepting reports from signed-out visitors: anyone could fill the table."
+      ],
+      "status": "accepted",
+      "related": ["R-APP-542", "D-006"],
+      "source": [
+        "owner-request: project audit, all steps, 2026-12-21",
+        "code: supabase/migrations/20261222110000_client_errors.sql"
       ]
     }
   ],

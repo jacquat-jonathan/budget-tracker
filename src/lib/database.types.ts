@@ -2396,6 +2396,9 @@ isOneToOne: false
 "reorder_categories":
 { Args: { "p_budget_id": string,"p_category_ids": (string)[],"p_parent_id"?: string }; Returns: undefined
                            },
+"report_client_error":
+{ Args: { "p_message": string,"p_name": string,"p_page": string,"p_release": string,"p_stack": string }; Returns: boolean
+                           },
 "restore_category":
 { Args: { "p_amount"?: number,"p_cadence"?: Database["public"]['Enums']["expectation_cadence"],"p_category_id": string,"p_expected_revision": number,"p_from_period_id"?: string }; Returns: {
               "amount": number | null,

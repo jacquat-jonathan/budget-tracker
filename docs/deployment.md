@@ -25,6 +25,7 @@ Contents:
 - [Backups](#backups)
 - [Email templates](#email-templates)
 - [The free project pauses after a week without use](#the-free-project-pauses-after-a-week-without-use)
+- [Errors in production](#errors-in-production)
 - [Roll back](#roll-back)
 - [What can only be known once it is deployed](#what-can-only-be-known-once-it-is-deployed)
 - [Troubleshooting](#troubleshooting)
@@ -627,6 +628,20 @@ verified: it has not run against a paused project). To resume: open the dashboar
 the project and choose to restore (resume) it; it takes a few minutes. Nothing is lost by a
 pause (not verified: check what the dashboard says about long pauses). Using the app at
 least once a week avoids it.
+
+## Errors in production
+
+An unexpected error in the deployed app is kept in the database for 90 days (R-APP-542): the
+page, the error's type, its message without digits or quoted text, and where in the code it
+happened. Read them in the dashboard, SQL Editor:
+
+```sql
+select created_at, release, page, name, message, stack
+from private.client_errors order by created_at desc limit 50;
+```
+
+`release` is the commit. The locations are those of the built files; to find the source, check out
+that commit and run `npm run build -- --sourcemap`, with the same `VITE_` variables.
 
 ## Roll back
 
