@@ -12,8 +12,6 @@ All as open questions, none blocks anything:
   `Q-374` (a done mark when an income's end is corrected to an earlier period), `Q-375` (a
   transaction dated before its transfer was made, after a period start moved back).
 - Reopen: `Q-365` (the database's default end when no date is given).
-- Import: `Q-366` (one call to categorise many imported rows; the review makes two requests
-  per row).
 - Account and budget: `Q-367` (change email), `Q-368` (delete account), `Q-369` (hand a
   budget over), `Q-370` (roles beyond owner and member), `Q-371` (ask the current password
   when changing it).

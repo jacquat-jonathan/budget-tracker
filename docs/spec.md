@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-653 rules (634 active, 0 planned), 29 conventions, 411 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
+654 rules (635 active, 0 planned), 29 conventions, 412 decisions, 58 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -2404,9 +2404,9 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   _active · enforced by test · F-IMPORT_
   - Related: R-IMPORT-422
   - Source: owner-request: coordinator brief for the money flow screens round (income to spending, the transfer filter, the import contract), 2026-11-17
-- **R-IMPORT-530** In the review, a transaction to review that can take a category (an expense or a refund linked to nothing and not frozen) has a category picker on the row itself: one choice saves the category (update_transaction with every other field as it is) and confirms the row (confirm_import with the revision that answered). Several such rows can be selected and given one category: the rows are sent one after another with the same two calls, with a visible count ("Saving 3 of 12…"); the first refusal stops the run, and the screen says how many were saved and confirmed, at which row it stopped and why (also when only the confirmation was refused), and lists the rows not saved, which stay selected.
+- **R-IMPORT-530** In the review, a transaction to review that can take a category (an expense or a refund linked to nothing and not frozen) has a category picker on the row itself: one choice saves the category (update_transaction with every other field as it is) and confirms the row (confirm_import with the revision that answered). Several such rows can be selected and given one category at once (R-IMPORT-536).
   _active · enforced by test · F-IMPORT_
-  - Related: R-IMPORT-209, R-IMPORT-081, D-633
+  - Related: R-IMPORT-209, R-IMPORT-081, D-633, R-IMPORT-536
   - Source: owner-request: coordinator brief for the final fix round after the household walk-through, 2026-11-17; code: src/features/import/components/review-categorise.tsx
 - **R-IMPORT-531** Undoing an import is confirmed by a toast with what the database did (deleted, kept as confirmed, kept as linked, charges that stay confirmed), as well as in place.
   _active · enforced by test · F-IMPORT_
@@ -2429,6 +2429,11 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   - Why: One expense for the whole group hides who was paid, and a group that starts with the card bill would be skipped with all its other payments.
   - Related: R-IMPORT-087, R-IMPORT-088, R-IMPORT-212, D-663
   - Source: owner-request: a real November statement imported a payment to several payees as one expense, 2026-12-21
+- **R-IMPORT-536** One category given to several transactions to review saves and confirms all of them or none, in one call of at most 500 rows, under the same rules as one row alone. A refusal names the row and the reason, says that none was saved and keeps the selection; when no answer arrives, the screen says they may have been saved.
+  _active · enforced by test · F-IMPORT_
+  - Why: Two requests per row took 150 requests for 75 rows, and a connection lost half-way left a part done.
+  - Related: R-IMPORT-530, R-IMPORT-209, D-668
+  - Source: owner-request: project audit, all steps, 2026-12-21; code: supabase/migrations/20261222100000_categorise_imports.sql
 
 ### Accounts and planned transfers (money flow)
 
@@ -8523,6 +8528,21 @@ Related: D-658
 
 Source: owner-request: project audit, all steps, 2026-12-21; code: scripts/db/backup.sh
 
+### D-668 Categorising several imports is one call, all or nothing (accepted)
+
+`categorise_imports` runs update_transaction and confirm_import for each row inside one transaction. The first refusal undoes everything and its error detail names the row.
+
+**Why:** Answers Q-366. All or nothing leaves nothing half-done to explain, and reusing the two calls keeps one implementation of their rules.
+
+**Rejected:**
+
+- An answer per row (saved or refused): the member would again have to work out what is left.
+- One set-based update: faster, but it would repeat the category, link and frozen-debt rules.
+
+Related: R-IMPORT-536, D-633
+
+Source: owner-request: project audit, all steps, 2026-12-21
+
 ## Open questions
 
 - **Q-001** (resolved by D-045) May a member add, edit or remove an income that belongs to another member?
@@ -8993,7 +9013,7 @@ Source: owner-request: project audit, all steps, 2026-12-21; code: scripts/db/ba
   - Context: Household walk-through: today 26.01.2027, pay day 25 (nearest), period 4 started 25.01; reopen without a date merged it into period 3, which then ran from 28.12.2026 to 24.02.2027 with "Next pay day 25.02.2027". The contract says the reopened period ends "at its projection when omitted". The screen no longer omits the date (D-632, R-PERIOD-530), so only other clients (or a later screen) meet this; the database side decides whether the default should change or the parameter become required.
   - Related: D-632, R-PERIOD-530, D-082
   - Source: owner-request: coordinator brief for the final fix round after the household walk-through, 2026-11-17
-- **Q-366** Should the database offer one call that gives a category to several imported transactions to review and confirms them (for example categorise_imports(p_budget_id, p_category_id, p_transactions: {id, expected_revision}[]) -> {confirmed, refused[]}), all or nothing or per row?
+- **Q-366** (resolved by D-668) Should the database offer one call that gives a category to several imported transactions to review and confirms them (for example categorise_imports(p_budget_id, p_category_id, p_transactions: {id, expected_revision}[]) -> {confirmed, refused[]}), all or nothing or per row?
   - Context: The review's bulk category (R-IMPORT-530) makes two calls per row, one row after another: 75 rows are 150 requests, each taking the budget lock and catching up, and a session that ends half-way leaves a part done (said truthfully on the screen). One call would be faster, atomic or per-row by choice, and could check every row's date against the category once.
   - Related: R-IMPORT-530, D-633, R-IMPORT-209
   - Source: owner-request: coordinator brief for the final fix round after the household walk-through, 2026-11-17

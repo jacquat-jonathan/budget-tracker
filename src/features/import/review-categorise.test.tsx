@@ -119,22 +119,32 @@ describe('a category on the review row itself [R-IMPORT-530]', () => {
   })
 })
 
-describe('one category for several review rows [R-IMPORT-530]', () => {
-  it('saves and confirms the selected rows one after another, with a visible count', async () => {
+/** Selects the rows, chooses Rent and applies; answers the bar. */
+async function giveRent(select: 'all' | string[]) {
+  await screen.findAllByTestId('transaction-row')
+  const bar = screen.getByTestId('review-bulk')
+  if (select === 'all') {
+    await userEvent.click(within(bar).getByRole('checkbox', { name: 'Select all 4 shown' }))
+  } else {
+    for (const name of select) await userEvent.click(within(rowOf(name)).getByRole('checkbox'))
+  }
+  const count = select === 'all' ? 4 : select.length
+  expect(within(bar).getByTestId('review-selected-count')).toHaveTextContent(`${count} selected`)
+  const apply = within(bar).getByRole('button', { name: `Set the category and confirm ${count}` })
+  expect(apply).toBeDisabled()
+  await userEvent.click(
+    within(bar).getByRole('combobox', { name: 'Category for the selected ones' }),
+  )
+  await userEvent.click(await screen.findByRole('option', { name: 'Rent' }))
+  await userEvent.click(apply)
+  return bar
+}
+
+describe('one category for several review rows, all or nothing [R-IMPORT-536]', () => {
+  it('saves and confirms the selected rows in one call', async () => {
     const db = reviewDb()
     open(db)
-    await screen.findAllByTestId('transaction-row')
-    const bar = screen.getByTestId('review-bulk')
-    await userEvent.click(within(rowOf('Shop 1')).getByRole('checkbox', { name: /^Select Shop 1/ }))
-    await userEvent.click(within(rowOf('Shop 3')).getByRole('checkbox', { name: /^Select Shop 3/ }))
-    expect(within(bar).getByTestId('review-selected-count')).toHaveTextContent('2 selected')
-    const apply = within(bar).getByRole('button', { name: 'Set the category and confirm 2' })
-    expect(apply).toBeDisabled()
-    await userEvent.click(
-      within(bar).getByRole('combobox', { name: 'Category for the selected ones' }),
-    )
-    await userEvent.click(await screen.findByRole('option', { name: 'Rent' }))
-    await userEvent.click(apply)
+    const bar = await giveRent(['Shop 1', 'Shop 3'])
     expect(await within(bar).findByTestId('review-bulk-outcome')).toHaveTextContent(
       '2 saved and confirmed.',
     )
@@ -142,82 +152,46 @@ describe('one category for several review rows [R-IMPORT-530]', () => {
     expect(document.querySelector('[data-sonner-toast]')).toHaveTextContent(
       '2 saved and confirmed.',
     )
-    const updated = db.rpc.update_transaction.mock.calls.map(([args]) => args.p_transaction_id)
-    expect(updated).toEqual(['imp-1', 'imp-3'])
-    expect(db.rpc.confirm_import).toHaveBeenCalledTimes(2)
+    expect(db.rpc.categorise_imports).toHaveBeenCalledTimes(1)
+    expect(db.rpc.categorise_imports).toHaveBeenCalledWith(
+      expect.objectContaining({
+        p_category_id: 'cat-rent',
+        p_transaction_ids: ['imp-1', 'imp-3'],
+        p_expected_revisions: [1, 1],
+      }),
+    )
+    expect(db.rpc.update_transaction).not.toHaveBeenCalled()
   })
 
   it('keeps saying what it did once every row is done and the list is empty', async () => {
     const db = reviewDb()
     open(db)
-    await screen.findAllByTestId('transaction-row')
-    const bar = screen.getByTestId('review-bulk')
-    await userEvent.click(within(bar).getByRole('checkbox', { name: 'Select all 4 shown' }))
-    await userEvent.click(
-      within(bar).getByRole('combobox', { name: 'Category for the selected ones' }),
-    )
-    await userEvent.click(await screen.findByRole('option', { name: 'Rent' }))
-    await userEvent.click(
-      within(bar).getByRole('button', { name: 'Set the category and confirm 4' }),
-    )
+    await giveRent('all')
     await waitFor(() => expect(screen.queryAllByTestId('transaction-row')).toHaveLength(0))
     expect(screen.getByTestId('review-bulk-outcome')).toHaveTextContent('4 saved and confirmed.')
   })
 
-  it('stops at the first failure and says truthfully how many were saved and which were not', async () => {
+  it('says none was saved, names the refused row and keeps the selection', async () => {
     const db = reviewDb()
-    const answer = db.rpc.update_transaction.getMockImplementation()!
-    db.rpc.update_transaction.mockImplementation((args) =>
-      args.p_transaction_id === 'imp-2' ? rpcError('category_not_in_force') : answer(args),
+    db.rpc.categorise_imports.mockImplementation(() =>
+      rpcError('category_not_in_force', 'P0001', { transaction_id: 'imp-2' }),
     )
     open(db)
-    await screen.findAllByTestId('transaction-row')
-    const bar = screen.getByTestId('review-bulk')
-    await userEvent.click(within(bar).getByRole('checkbox', { name: 'Select all 4 shown' }))
-    expect(within(bar).getByTestId('review-selected-count')).toHaveTextContent('4 selected')
-    await userEvent.click(
-      within(bar).getByRole('combobox', { name: 'Category for the selected ones' }),
-    )
-    await userEvent.click(await screen.findByRole('option', { name: 'Rent' }))
-    await userEvent.click(
-      within(bar).getByRole('button', { name: 'Set the category and confirm 4' }),
-    )
+    const bar = await giveRent('all')
     const outcome = await within(bar).findByTestId('review-bulk-outcome')
-    expect(outcome).toHaveTextContent('1 of 4 saved and confirmed')
-    expect(outcome).toHaveTextContent(/It stopped at “Shop 2, CHF.20.00, 08.11.2026”/)
-    expect(outcome).toHaveTextContent('3 not saved and confirmed:')
-    const notSaved = within(outcome).getByTestId('review-bulk-not-saved')
-    expect(
-      within(notSaved)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent.replace(/\s/g, ' ')),
-    ).toEqual([
-      'Shop 2, CHF 20.00, 08.11.2026',
-      'Shop 3, CHF 30.00, 07.11.2026',
-      'Shop 4, CHF 40.00, 06.11.2026',
-    ])
-    // Nothing after the failure was sent.
-    const updated = db.rpc.update_transaction.mock.calls.map(([args]) => args.p_transaction_id)
-    expect(updated).toEqual(['imp-1', 'imp-2'])
-    expect(db.rpc.confirm_import).toHaveBeenCalledTimes(1)
+    expect(outcome).toHaveTextContent('None of the 4 was saved')
+    expect(outcome).toHaveTextContent(/“Shop 2, CHF.20.00, 08.11.2026” was refused:/)
+    expect(within(bar).getByTestId('review-selected-count')).toHaveTextContent('4 selected')
+    expect(screen.getAllByTestId('transaction-row')).toHaveLength(4)
   })
 
-  it('says when a category was saved but the confirmation was refused', async () => {
+  it('does not claim that nothing was saved when the answer is lost', async () => {
     const db = reviewDb()
-    db.rpc.confirm_import.mockImplementation(() => rpcError('record_changed'))
+    db.rpc.categorise_imports.mockImplementation(() => rpcError('TypeError: Failed to fetch', ''))
     open(db)
-    await screen.findAllByTestId('transaction-row')
-    const bar = screen.getByTestId('review-bulk')
-    await userEvent.click(within(rowOf('Shop 1')).getByRole('checkbox', { name: /^Select Shop 1/ }))
-    await userEvent.click(
-      within(bar).getByRole('combobox', { name: 'Category for the selected ones' }),
-    )
-    await userEvent.click(await screen.findByRole('option', { name: 'Rent' }))
-    await userEvent.click(
-      within(bar).getByRole('button', { name: 'Set the category and confirm 1' }),
-    )
+    const bar = await giveRent(['Shop 1'])
     const outcome = await within(bar).findByTestId('review-bulk-outcome')
-    expect(outcome).toHaveTextContent('0 of 1 saved and confirmed')
-    expect(outcome).toHaveTextContent('its category was saved, but it was not confirmed')
+    expect(outcome).toHaveTextContent('No answer: they may have been saved')
+    expect(outcome).not.toHaveTextContent('Not saved')
   })
 })

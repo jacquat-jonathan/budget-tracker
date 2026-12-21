@@ -1402,7 +1402,8 @@ same statement still finds. Errors:
 - `my_budgets.to_review`: how many transactions are to review. `list_transactions(...,
   p_to_review_only => true)` lists them (newest first, paged as usual); `p_import_batch_id`
   lists one batch's.
-- The review state changes **only** through `confirm_import` / `confirm_imports`: editing,
+- The review state changes **only** through `confirm_import`, `confirm_imports` and
+  `categorise_imports`: editing,
   linking or unlinking a transaction to review leaves it to review.
 - **`confirm_import(p_transaction_id, p_expected_revision) -> transaction_list[]`** to_review
   becomes confirmed; nothing else changes, so a frozen transaction (a payment of an ended debt)
@@ -1411,6 +1412,13 @@ same statement still finds. Errors:
 - **`confirm_imports(p_budget_id, p_batch_id = null) -> {confirmed, left_to_categorise}`**
   every transaction to review (of the batch) not in "to categorise". Errors:
   `budget_not_found`, `import_batch_not_found`, `catching_up`.
+- **`categorise_imports(p_budget_id, p_category_id, p_transaction_ids[], p_expected_revisions[])
+  -> integer`** (R-IMPORT-536, D-668) gives 1 to 500 transactions to review one category and
+  confirms them, all or nothing, and answers how many. Each row goes through
+  `update_transaction` (its other fields as they are) and `confirm_import`, with their rules and
+  errors; the first refusal undoes the call and names its row in the error's detail,
+  `{"transaction_id": "..."}`. Also: `budget_not_found`, `invalid_rows` (no row, more than 500,
+  or not one revision per row), `catching_up`.
 - **`undo_import_batch(p_batch_id) -> {deleted, kept_confirmed, kept_linked, charges_confirmed}`**
   (R-IMPORT-206, R-IMPORT-260, D-379): deletes the batch's transactions still to review that
   are linked to nothing. It keeps, and counts: the confirmed ones (`kept_confirmed`), those
