@@ -121,6 +121,35 @@ jobs:
         if: always()
         run: supabase stop --no-backup
 
+  browser:
+    name: Browser tests (production build, full local stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+
+      # What the app talks to (database, API, Auth); the rest of the stack is not started.
+      - name: Start Supabase
+        run: supabase start --exclude studio,realtime,storage-api,imgproxy,edge-runtime,logflare,vector,postgres-meta,supavisor
+
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop --no-backup
+
   smoke:
     name: HTTP smoke test (full local stack)
     runs-on: ubuntu-latest

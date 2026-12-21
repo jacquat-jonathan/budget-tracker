@@ -18,6 +18,7 @@ minutes instead of seven:
 | Unit tests (1/3 to 3/3) | `vitest run --shard=k/3`; the three together run every test file once |
 | Database | migrations from scratch, `db lint`, advisors, the generated types diff, every pgTAP file but `70_properties` |
 | Property walk (1/4 to 4/4) | `00_helpers` and `70_properties`, two of the eight seeds each |
+| Browser tests | the production build in Chromium against the local stack: `npm run test:e2e` |
 | CI passed | succeeds only if every job above succeeded |
 
 The property walk took about five of the six pgTAP minutes. Its seeds are independent, so each
@@ -46,10 +47,32 @@ Allowed to be slow; never cancelled, so every merge commit is checked.
 | Unit tests | every test file, unsplit, with coverage (the figures are in the run's summary; no threshold) |
 | Frontend | everything the Checks job runs, then a production-style build (placeholder `VITE_` values) whose `dist/index.html`, `dist/.htaccess` and shipped CSP are checked as `deploy.yml` checks them |
 | Database | migrations, `db lint`, advisors, types diff, then every pgTAP file in one database, unsplit: the property walk's coverage thresholds run here |
+| Browser tests | as on a pull request |
 | HTTP smoke test | the full local stack (`supabase start`) and `npm run db:smoke` |
 
 The nightly run catches tests that start failing because of the date: the database tests use
 today's date. A red run on `main` is fixed by a new pull request.
+
+## Browser tests
+
+`e2e/` holds the few journeys that unit tests with a mocked database cannot prove (`D-672`):
+
+- sign up, create a budget, plan a category, record an expense, start a new period, sign out and
+  in, switch the language;
+- import a PDF statement (an anonymised fixture written as a real PDF) and give its rows one
+  category;
+- an axe scan (WCAG 2.1 A and AA) of the 13 pages, light and dark.
+
+They run on the production build, served with the Content-Security-Policy of `public/.htaccess`,
+and fail on any error in the browser console. They sign up throwaway users and refuse to run
+against anything but a local Supabase. With the stack running (`npx supabase start`):
+
+```bash
+npm run test:e2e
+```
+
+`npx playwright install chromium` downloads the browser once; `E2E_CHANNEL=chrome npm run test:e2e`
+uses the installed Chrome instead, with a profile of its own.
 
 ## Running a split locally
 

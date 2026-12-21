@@ -31,7 +31,7 @@ All as open questions, none blocks anything:
   axe scan found nothing on 13 pages, light and dark; that is not a screen reader).
 - Real bank PDFs in a real browser. The statement readers ran on text extracted from real
   statements and on the anonymised fixtures in `test-fixtures/`, never on the bank's newest
-  PDF in a browser (the browser check used text-item JSON fixtures).
+  PDF in a browser. The browser tests import one anonymised fixture as a real PDF (`docs/ci.md`).
 - A schedule whose dates move within one kind of transfer (a fixed day to another day): the
   edit form's note about dropped to-dos does not cover it, and the preview counts only
   transactions and marks (`R-ACCOUNT-562`).
