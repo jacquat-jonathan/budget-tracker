@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { PageLoadError } from '@/app/lazy-page'
 import { Button } from '@/components/ui/button'
+import { firstReloadFor, newerRelease } from '@/lib/app-version'
 import { isOffline, useOffline } from '@/lib/online'
 
 /** A failure this soon after "try again" counts as that try failing. */
@@ -29,7 +30,11 @@ interface State {
  * a failed module download and answers the same failure without asking the server again, so
  * when that second try fails while the browser is online, the whole page is reloaded: nothing
  * typed is lost, since the page never loaded.
+ *
+ * A tab opened before a deploy may ask for files that are gone: when another release is live,
+ * the whole page is reloaded at once, once for that release.
  */
+// R-APP-541: a tab older than the live release reloads instead of blaming the connection.
 export class PageLoadBoundary extends Component<Props, State> {
   state: State = { error: null }
   /** When the last "try again" was started (by the button or the browser coming online). */
@@ -47,12 +52,23 @@ export class PageLoadBoundary extends Component<Props, State> {
     window.removeEventListener('online', this.retry)
   }
 
+  componentDidCatch(error: unknown) {
+    if (!(error instanceof PageLoadError) || isOffline()) return
+    void newerRelease().then((commit) => {
+      if (commit !== null && firstReloadFor(commit)) this.reload()
+    })
+  }
+
+  private reload() {
+    ;(this.props.reload ?? (() => window.location.reload()))()
+  }
+
   componentDidUpdate() {
     // Failed again shortly after trying again, while online: the browser kept the failure.
     if (!(this.state.error?.value instanceof PageLoadError)) return
     if (Date.now() - this.retriedAt < RETRY_WINDOW_MS && !isOffline()) {
       this.retriedAt = 0
-      ;(this.props.reload ?? (() => window.location.reload()))()
+      this.reload()
     }
   }
 

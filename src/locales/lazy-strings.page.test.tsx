@@ -19,12 +19,12 @@ vi.mock('@/lib/supabase', () => ({
 }))
 
 // The import strings arrive late, as a slow chunk would.
-vi.mock('@/locales/groups/import', async (original) => {
+vi.mock('@/locales/en/import', async (original) => {
   await new Promise((resolve) => setTimeout(resolve, 300))
   return original()
 })
 
-describe('page strings load with the pages [D-448]', () => {
+describe('page strings load with the pages [D-669]', () => {
   it('a page waits for its lazily loaded strings: no key is ever shown', async () => {
     mock.current = createSupabaseMock(fakeSession(), categoriesDb())
     renderRoutes(routes, '/import')

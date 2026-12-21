@@ -1464,6 +1464,16 @@
       "source": ["code: src/lib/i18n.ts"]
     },
     {
+      "id": "R-I18N-003",
+      "area": "i18n",
+      "statement": "Only the language shown is downloaded (and English when the browser's language is neither English nor French). A switch of language happens once the other one is downloaded; when it cannot be, the language stays and a message says so.",
+      "feature": "F-SHELL",
+      "status": "active",
+      "enforcement": "test",
+      "related": ["D-669", "R-I18N-002"],
+      "source": ["owner-request: project audit, all steps, 2026-12-21", "code: src/locales/load.ts"]
+    },
+    {
       "id": "R-MONEY-001",
       "area": "money",
       "statement": "CHF is the only currency.",
@@ -8994,6 +9004,20 @@
       ]
     },
     {
+      "id": "R-APP-541",
+      "area": "app",
+      "statement": "When a page's code cannot be downloaded because another release is live, the app reloads itself, once per release, instead of asking the user to check the connection.",
+      "rationale": "A deploy replaces the files an open tab still refers to.",
+      "feature": "F-SHELL",
+      "status": "active",
+      "enforcement": "test",
+      "related": ["R-APP-532", "D-670"],
+      "source": [
+        "owner-request: project audit, all steps, 2026-12-21",
+        "code: src/components/page-load-boundary.tsx"
+      ]
+    },
+    {
       "status": "active",
       "enforcement": "test",
       "id": "R-IMPORT-531",
@@ -13166,11 +13190,12 @@
       "rejected": [
         "Loading only the current language (a language switch would then wait for a chunk)."
       ],
-      "status": "accepted",
+      "status": "superseded",
       "related": ["R-I18N-001", "D-442"],
       "source": [
         "owner-request: coordinator, follow-up to the step 6 screens at 40a20ed, 2026-11-16"
-      ]
+      ],
+      "supersededBy": "D-669"
     },
     {
       "id": "D-450",
@@ -15098,6 +15123,34 @@
       "status": "accepted",
       "related": ["R-IMPORT-536", "D-633"],
       "source": ["owner-request: project audit, all steps, 2026-12-21"]
+    },
+    {
+      "id": "D-669",
+      "title": "Strings load one language at a time, and with their pages (supersedes D-448)",
+      "decision": "As in D-448, the strings of the import, the comparison, step 4 and step 7 are chunks of their own, which the budget pages wait for. Each chunk now holds one language, and so do the core strings: i18next loads a language when it first needs it (src/locales/load.ts). Keys stay typed from the English files.",
+      "why": "Every visit downloaded English and French. D-448 rejected this because a switch then waits for a download: a switch is rare, the wait is short, and the language changes only once its strings are there.",
+      "rejected": [
+        "Keeping both languages in every chunk (D-448): each visit pays for a language it does not show."
+      ],
+      "status": "accepted",
+      "related": ["D-448", "R-I18N-003"],
+      "source": ["owner-request: project audit, all steps, 2026-12-21"]
+    },
+    {
+      "id": "D-670",
+      "title": "A deploy keeps the files of the release it replaces",
+      "decision": "`/version.json` lists the assets a release made. The next deploy copies the live release's assets into its own upload, so they are deleted one release later. A tab that still misses a file reloads when `/version.json` names another commit (R-APP-541).",
+      "why": "The deploy deleted the old assets at once: a tab opened before it failed on the next page it visited.",
+      "rejected": [
+        "Never deleting assets: the folder grows with every release.",
+        "A service worker that offers the update: much more machinery for a household app."
+      ],
+      "status": "accepted",
+      "related": ["D-657", "R-APP-541"],
+      "source": [
+        "owner-request: project audit, all steps, 2026-12-21",
+        "code: .github/scripts/keep-live-assets.mjs"
+      ]
     }
   ],
   "conventions": [

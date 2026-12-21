@@ -58,6 +58,7 @@ const core = {
     fallbackName: 'Account',
   },
   language: {
+    notLoaded: 'The language could not be downloaded. Check your connection and try again.',
     label: 'Language',
     en: 'English',
     fr: 'Français',

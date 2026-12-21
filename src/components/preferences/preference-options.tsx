@@ -1,5 +1,6 @@
 import { LanguagesIcon, MonitorIcon, MoonIcon, SunIcon, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { useTheme, type Theme } from '@/components/theme/theme-context'
 import {
@@ -7,7 +8,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from '@/components/ui/dropdown-menu'
-import { currentLanguage, isLanguage, SUPPORTED_LANGUAGES } from '@/lib/i18n'
+import { currentLanguage, isLanguage, SUPPORTED_LANGUAGES, switchLanguage } from '@/lib/i18n'
 
 export const THEME_ICONS: Record<Theme, LucideIcon> = {
   light: SunIcon,
@@ -21,7 +22,7 @@ const THEMES: Theme[] = ['light', 'dark', 'system']
 
 /** Radio items for choosing the UI language; place inside a DropdownMenuContent. */
 export function LanguageMenuItems() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
 
   return (
     <>
@@ -29,7 +30,8 @@ export function LanguageMenuItems() {
       <DropdownMenuRadioGroup
         value={currentLanguage()}
         onValueChange={(value) => {
-          if (isLanguage(value)) void i18n.changeLanguage(value)
+          if (!isLanguage(value)) return
+          switchLanguage(value).catch(() => toast.error(t('language.notLoaded')))
         }}
       >
         {SUPPORTED_LANGUAGES.map((language) => (
