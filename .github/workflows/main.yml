@@ -60,6 +60,7 @@ jobs:
         run: |
           test -f dist/index.html || { echo "::error::dist/index.html is missing"; exit 1; }
           test -f dist/.htaccess || { echo "::error::dist/.htaccess is missing"; exit 1; }
+          node .github/scripts/narrow-csp.mjs dist/.htaccess https://example.supabase.co
           node .github/scripts/check-csp.mjs dist/.htaccess https://example.supabase.co
 
   # A job of its own, so a slow runner does not run out of time on everything at once.
