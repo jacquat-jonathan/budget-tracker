@@ -32,7 +32,7 @@ Contents:
 
 ## What you need
 
-- A computer with Node.js 22 or newer, npm, Git and **Docker** (running). Docker is needed for
+- A computer with Node.js 24 (`.nvmrc`), npm, Git and **Docker** (running). Docker is needed for
   `npx supabase db dump` (backups), which runs `pg_dump` in a container. Run `npm install` in
   the repository once; the Supabase CLI is a dev dependency (`npx supabase --version` prints
   the pinned version, 3.1.0 when this was written).

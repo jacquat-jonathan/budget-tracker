@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-653 rules (634 active, 0 planned), 28 conventions, 407 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
+653 rules (634 active, 0 planned), 28 conventions, 408 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -8460,6 +8460,20 @@ Feature pull requests merge into a long-lived `dev` branch (C-CI-004). On every 
 Related: D-657, C-CI-004, C-CI-001
 
 Source: owner-request: dev branch, release pull request and a version tag on every deploy, 2026-11-23; code: .github/workflows/release-pr.yml; code: .github/workflows/deploy.yml
+
+### D-664 One Node version, in .nvmrc (accepted)
+
+The Node version is written once, in `.nvmrc` (24). Every workflow reads it (`node-version-file`), and `package.json` accepts 22 or newer (`engines`).
+
+**Why:** CI ran on Node 22 while development used 24: a test run that failed on 24 (pdf.js text arriving after its stream was cancelled) stayed green in CI.
+
+**Rejected:**
+
+- Keeping the number in each workflow: five places that drift from the version used locally.
+
+Related: D-656
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: .nvmrc
 
 ## Open questions
 

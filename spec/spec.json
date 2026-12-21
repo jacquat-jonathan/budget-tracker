@@ -15014,6 +15014,18 @@
         "code: .github/workflows/release-pr.yml",
         "code: .github/workflows/deploy.yml"
       ]
+    },
+    {
+      "id": "D-664",
+      "title": "One Node version, in .nvmrc",
+      "decision": "The Node version is written once, in `.nvmrc` (24). Every workflow reads it (`node-version-file`), and `package.json` accepts 22 or newer (`engines`).",
+      "why": "CI ran on Node 22 while development used 24: a test run that failed on 24 (pdf.js text arriving after its stream was cancelled) stayed green in CI.",
+      "rejected": [
+        "Keeping the number in each workflow: five places that drift from the version used locally."
+      ],
+      "status": "accepted",
+      "related": ["D-656"],
+      "source": ["owner-request: project audit, all steps, 2026-12-21", "code: .nvmrc"]
     }
   ],
   "conventions": [
