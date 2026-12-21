@@ -1,6 +1,8 @@
-import { CheckCircle2Icon, FileSpreadsheetIcon } from 'lucide-react'
+import { CheckCircle2Icon, FileSpreadsheetIcon, TriangleAlertIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { ExternalText } from '@/components/external-text'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Notes } from '@/features/import/components/notes'
 import type { ImportAdjustment, ImportBatch } from '@/features/import/statements/import-rows'
 import type { ParsedStatement } from '@/features/import/statements/types'
@@ -11,7 +13,9 @@ import { formatCalendarDate } from '@/lib/date'
 export type ReadInfo =
   | {
       kind: 'pdf'
-      statement: Pick<ParsedStatement, 'source' | 'identity' | 'controls'> & { entryCount: number }
+      statement: Pick<ParsedStatement, 'source' | 'identity' | 'controls' | 'warnings'> & {
+        entryCount: number
+      }
       notSent: ImportBatch['notSent']
       adjustments: ImportAdjustment[]
     }
@@ -26,7 +30,8 @@ const LISTED = 50
 
 /**
  * What the reader recognised (source, period or bill date, how many entries, how many printed
- * figures it checked), and the entries that produce no row or were shortened to fit, in words.
+ * figures it checked), the entries read only in part with their lines, and the entries that
+ * produce no row or were shortened to fit, in words.
  */
 export function ReadSummary({ info }: { info: ReadInfo }) {
   const { t } = useTranslation()
@@ -93,6 +98,30 @@ export function ReadSummary({ info }: { info: ReadInfo }) {
           {t('import.recognised.addsUp', { count: statement.controls.length })}
         </p>
       </div>
+      {/* R-IMPORT-534: the lines can hold names and numbers: shown here, never logged or sent. */}
+      {statement.warnings.length > 0 && (
+        <Alert data-testid="partly-read">
+          <TriangleAlertIcon aria-hidden />
+          <AlertTitle>
+            {t('import.recognised.partlyRead.title', { count: statement.warnings.length })}
+          </AlertTitle>
+          <AlertDescription className="flex flex-col gap-3">
+            <span>{t('import.recognised.partlyRead.help')}</span>
+            <ul className="flex flex-col gap-2">
+              {statement.warnings.map(({ n, page, lines }) => (
+                <li key={n} className="flex flex-col gap-1">
+                  <span className="font-medium text-foreground">
+                    {t('import.recognised.partlyRead.entry', { n, page })}
+                  </span>
+                  <code className="rounded-md bg-muted px-2 py-1 font-mono text-xs text-foreground">
+                    <ExternalText className="whitespace-pre-line">{lines.join('\n')}</ExternalText>
+                  </code>
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
       {info.notSent.length > 0 && (
         <Notes
           title={t('import.recognised.notSentTitle')}

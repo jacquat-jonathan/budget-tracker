@@ -144,6 +144,9 @@ Pattern, once the lines are joined: `Achat <merchant> <DD.MM.YYYY> <HH:MM> Carte
 date; the booking date is one to four days later. `<card>` is the masked debit card, six digits,
 six asterisks, four digits. `Montant:` repeats the amount in the purchase currency.
 
+A card entry whose text after `Carte:` does not match this pattern is still imported, with the amount
+of its column, and the import shows its lines as a warning (D-662).
+
 **Card purchase in a foreign currency** (debit):
 
 ```text

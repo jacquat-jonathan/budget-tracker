@@ -197,7 +197,63 @@ describe('Migros Bank account: an item it does not understand refuses the statem
       'Achat Petrol Alpina 31.03.2025 10:04',
       405.95,
     )
-    expect(refusal(document)).toMatchObject({ problem: 'malformed-entry', page: 1 })
+    // Every line of the entry: the one that is wrong may not be the first.
+    expect(refusal(document)).toMatchObject({
+      problem: 'malformed-entry',
+      page: 1,
+      text: expect.stringMatching(/Petrol Alpina.*\n498765\*{6}2031 Montant: CHF 2\.01$/) as string,
+    })
+  })
+
+  describe('a card entry whose end is not recognised [R-IMPORT-211] [R-IMPORT-534]', () => {
+    const FIRST = 'Achat Petrol Alpina 31.03.2025 10:04 Carte:'
+    const SECOND = '498765******2031 Montant: CHF 2.01'
+
+    it.each([
+      ['a fee in other words', '498765******2031 Montant: CHF 1.01 commission CHF 1.00'],
+      ['text after the amount', '498765******2031 Montant: CHF 2.01 Quasi-cash'],
+      ['another card mask', '498765XXXXXX2031 Montant: CHF 2.01'],
+      ['a foreign amount without its rate', '498765******2031 Montant: EUR 2.01'],
+      ['a CHF amount with a rate', '498765******2031 Montant: CHF 2.01 CHF 2.01 au cours de 1.0'],
+    ])('keeps it with the amount of its column, and warns with its lines: %s', (_, second) => {
+      const normal = parsed(loadFixture('migros-bank-account'))
+      const document = loadFixture('migros-bank-account')
+      replaceText(document, 1, SECOND, second)
+      const statement = parsed(document)
+      const index = statement.entries.findIndex((entry) => entry.textLines[0] === FIRST)
+      const before = normal.entries[index]
+      const entry = statement.entries[index]
+      expect(entry).toMatchObject({
+        date: '2025-03-31',
+        amount: 201,
+        direction: 'debit',
+        merchant: 'Petrol Alpina',
+        description: 'Petrol Alpina',
+        handling: 'import',
+      })
+      expect(entry?.details).toMatchObject({ purchaseTime: '10:04', original: null, fee: null })
+      expect(statement.entries).toHaveLength(normal.entries.length)
+      expect(statement.entries.filter((_entry, i) => i !== index)).toEqual(
+        normal.entries.filter((_entry, i) => i !== index),
+      )
+      expect(before?.amount).toBe(entry?.amount)
+      expect(normal.warnings).toEqual([])
+      expect(statement.warnings).toEqual([
+        {
+          code: 'card-entry-partly-read',
+          n: entry?.n,
+          page: 1,
+          lines: [expect.stringContaining(FIRST) as string, second],
+        },
+      ])
+    })
+
+    it('still refuses the statement when the column amount does not add up [R-IMPORT-088]', () => {
+      const document = loadFixture('migros-bank-account')
+      replaceText(document, 1, SECOND, '498765******2031 Quasi-cash')
+      replaceText(document, 1, '2.01', '3.01')
+      expect(refusal(document)).toMatchObject({ reason: 'does-not-add-up' })
+    })
   })
 
   it('refuses an entry booked outside the statement period', () => {

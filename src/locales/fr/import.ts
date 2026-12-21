@@ -48,7 +48,7 @@ export const importFr: Translation['import'] = {
     title: 'Ce relevé ne peut pas être importé',
     nothingSent: 'Rien n’a été envoyé à votre budget.',
     another: 'Choisir un autre fichier',
-    lineLabel: 'La ligne en question (affichée sur cet appareil seulement) :',
+    lineLabel: 'Le texte en question (affiché sur cet appareil seulement) :',
   },
   refusal: {
     'no-text-layer':
@@ -157,6 +157,12 @@ export const importFr: Translation['import'] = {
     entries_other: '{{count}} écritures',
     addsUp_one: 'Le relevé tombe juste : {{count}} contrôle vérifié.',
     addsUp_other: 'Le relevé tombe juste : {{count}} contrôles vérifiés.',
+    partlyRead: {
+      title_one: '{{count}} écriture n’a pas pu être lue entièrement',
+      title_other: '{{count}} écritures n’ont pas pu être lues entièrement',
+      help: 'La fin du texte n’a pas une forme que cet import connaît. La date, le commerçant et le montant ont été lus, et les totaux du relevé concordent, mais le reste (carte, frais, monnaie étrangère) peut manquer. Comparez avec votre PDF avant d’importer. Ces lignes ne sont affichées que sur cet appareil.',
+      entry: 'Écriture {{n}}, page {{page}}',
+    },
     notSentTitle: 'Non envoyé',
     notSent: {
       'zero-amount': 'L’écriture {{n}} est de 0.00 : il n’y a rien à importer.',

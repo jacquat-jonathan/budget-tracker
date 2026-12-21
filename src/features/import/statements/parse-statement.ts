@@ -51,7 +51,7 @@ export function parseStatementDocument(document: StatementTextDocument): Stateme
           ? parseCardBill(pages)
           : parseYuhAccount(pages)
     finishEntries(source, parse.entries)
-    const statement: StatementParse = { source, ...parse }
+    const statement: StatementParse = { source, warnings: [], ...parse }
     return { ok: true, statement }
   } catch (error) {
     if (error instanceof StatementRefusalError) return { ok: false, refusal: error.refusal }
@@ -63,6 +63,7 @@ export function parseStatementDocument(document: StatementTextDocument): Stateme
 export function parseStatementText(document: StatementTextDocument): StatementReadResult {
   const result = parseStatementDocument(document)
   if (!result.ok) return result
-  const { source, identity, period, entries, controls }: ParsedStatement = result.statement
-  return { ok: true, statement: { source, identity, period, entries, controls } }
+  const { source, identity, period, entries, controls, warnings }: ParsedStatement =
+    result.statement
+  return { ok: true, statement: { source, identity, period, entries, controls, warnings } }
 }

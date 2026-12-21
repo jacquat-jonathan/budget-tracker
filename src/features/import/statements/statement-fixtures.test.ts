@@ -26,6 +26,7 @@ describe('statement parsers against the anonymised fixtures [R-IMPORT-100]', () 
       'identity',
       'period',
       'source',
+      'warnings',
     ])
   })
 })

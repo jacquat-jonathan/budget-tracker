@@ -50,6 +50,7 @@ import type {
   StatementControl,
   StatementEntry,
   StatementIdentity,
+  StatementWarning,
 } from './types'
 
 const SOURCE = 'migros-bank-account'
@@ -68,6 +69,9 @@ const CARD_ENTRY = new RegExp(
     String.raw`(?: ([A-Z]{3}) (${AMOUNT_TEXT}) au cours de (\d+\.\d+))?` +
     String.raw`(?: plus frais de CHF (${AMOUNT_TEXT}))?$`,
 )
+/** How every card entry starts, whatever follows; the card only when masked as expected. */
+const CARD_ENTRY_START =
+  /^(Achat|Crédit) (.+?) (\d{2}\.\d{2}\.\d{4}) ([01]\d|2[0-3]):([0-5]\d) Carte:(?: (\d{6}\*{6}\d{4})(?= |$))?/
 const TWINT_PERSON = /^(.+?), (.+), (\+\d{6,15}) (\d{16})$/
 const TWINT_PERSON_ONE_NAME = /^(.+), (\+\d{6,15}) (\d{16})$/
 const TWINT_MERCHANT = /^(.+) (\d{16})$/
@@ -79,6 +83,7 @@ export interface MigrosAccountParse {
   period: { from: CalendarDate; to: CalendarDate }
   entries: StatementEntry[]
   controls: StatementControl[]
+  warnings: StatementWarning[]
 }
 
 interface Columns {
@@ -397,12 +402,21 @@ export function parseMigrosAccount(pages: PageLines[]): MigrosAccountParse {
   // Entries, the running balance after each, and the column sums.
   const transactions: MigrosAccountTransaction[] = []
   const entries: StatementEntry[] = []
+  const warnings: StatementWarning[] = []
   let running = opening
   let sumOfDebits = 0
   let sumOfCredits = 0
   raw.forEach((entry, index) => {
     const n = index + 1
-    const { transaction, entry: normalised } = readEntry(entry, n, holder, controls)
+    const { transaction, entry: normalised, partlyRead } = readEntry(entry, n, holder, controls)
+    if (partlyRead) {
+      warnings.push({
+        code: 'card-entry-partly-read',
+        n,
+        page: entry.page,
+        lines: entry.lines.map((cell) => cell.line.text),
+      })
+    }
     if (entry.direction === 'debit') {
       sumOfDebits += entry.amount
       running -= entry.amount
@@ -476,18 +490,60 @@ export function parseMigrosAccount(pages: PageLines[]): MigrosAccountParse {
     period: { from: periodFrom, to: periodTo },
     entries,
     controls: controls.list,
+    warnings,
   }
 }
 
 interface ReadEntry {
   transaction: MigrosAccountTransaction
   entry: StatementEntry
+  /** The end of a card entry's text was not recognised. */
+  partlyRead: boolean
+}
+
+interface CardPayment {
+  currency: string
+  /** The printed amount, in hundredths, and as printed. */
+  printed: number
+  amountText: string
+  fee: Rappen | null
+  /** A foreign currency only. */
+  conversion: {
+    rateText: string
+    rate: NonNullable<ReturnType<typeof readDecimal>>
+    amountMinor: number
+  } | null
+}
+
+/** What a card entry prints after `Carte:`; null when any of it is not as expected. */
+function readCardPayment(text: string): CardPayment | null {
+  const card = CARD_ENTRY.exec(text)
+  if (!card) return null
+  const [currency = '', amountText = '', rateCurrency, rateAmountText, rateText, feeText] =
+    card.slice(7)
+  const printed = readAmount(amountText)
+  const fee = feeText === undefined ? null : readAmount(feeText)
+  if (printed === null || (feeText !== undefined && fee === null)) return null
+  if (currency === 'CHF') {
+    return rateText === undefined ? { currency, printed, amountText, fee, conversion: null } : null
+  }
+  if (rateText === undefined || rateCurrency !== currency || rateAmountText !== amountText) {
+    return null
+  }
+  const rate = readDecimal(rateText)
+  const amountMinor = toMinorUnits(printed, currency)
+  if (rate === null || amountMinor === null) return null
+  return { currency, printed, amountText, fee, conversion: { rateText, rate, amountMinor } }
 }
 
 function readEntry(raw: RawEntry, n: number, holder: Holder, controls: Controls): ReadEntry {
   const firstCell = raw.lines[0]
   if (!firstCell) t.fail('malformed-entry', null)
-  const firstLine = firstCell.line
+  // A refusal shows every line of the entry: the one that is wrong may not be the first.
+  const firstLine = {
+    ...firstCell.line,
+    text: raw.lines.map((cell) => cell.line.text).join('\n'),
+  }
   const malformed = (): never => t.fail('malformed-entry', firstLine)
   const textLines = raw.lines.map((cell) => cell.text).filter((text) => text !== '')
 
@@ -519,6 +575,7 @@ function readEntry(raw: RawEntry, n: number, holder: Holder, controls: Controls)
   let fee: Rappen | null = null
   let originalText = ''
   let bankTransactionId: string | null = null
+  let partlyRead = false
 
   const twint = /^(Débit|Crédit) TWINT (.+)$/.exec(text)
   const isCard = /^Achat /.test(text) || (/^Crédit /.test(text) && text.includes(' Carte: '))
@@ -568,44 +625,28 @@ function readEntry(raw: RawEntry, n: number, holder: Holder, controls: Controls)
       handling: debit ? IMPORT : REVIEW_CREDIT,
     }
   } else if (isCard) {
-    const card = CARD_ENTRY.exec(text)
-    if (!card) return malformed()
-    const [
-      ,
-      verb,
-      merchant = '',
-      date = '',
-      hours = '',
-      minutes = '',
-      cardNumber = '',
-      currency = '',
-      amountText = '',
-    ] = card
-    const [rateCurrency, rateAmountText, rateText, feeText] = [
-      card[9],
-      card[10],
-      card[11],
-      card[12],
-    ]
+    const start = CARD_ENTRY_START.exec(text)
+    if (!start) return malformed()
+    const [, verb, merchant = '', date = '', hours = '', minutes = '', cardNumber = null] = start
     if ((verb === 'Achat') !== debit) malformed()
     const purchaseDate = t.requireDate(date, firstLine)
-    const printed = readAmount(amountText) ?? t.fail('unreadable-amount', firstLine)
-    fee =
-      feeText === undefined ? null : (readAmount(feeText) ?? t.fail('unreadable-amount', firstLine))
     let original: MigrosAccountTransaction['original'] = null
     let description = merchant
-    if (currency === 'CHF') {
-      if (rateText !== undefined) malformed()
+    const payment = readCardPayment(text)
+    if (payment === null) {
+      // R-IMPORT-211: kept with the amount of its column, which the statement's totals prove.
+      partlyRead = true
+    } else if (payment.conversion === null) {
+      fee = payment.fee
       // The CHF amount in the text must be the amount booked (plus a fee, if any).
-      controls.equal('card-purchase-amount', printed + (fee ?? 0), raw.amount, {
+      controls.equal('card-purchase-amount', payment.printed + (fee ?? 0), raw.amount, {
         entry: n,
         page: raw.page,
       })
     } else {
-      if (rateText === undefined || rateCurrency !== currency || rateAmountText !== amountText)
-        malformed()
-      const rate = readDecimal(rateText ?? '') ?? t.fail('unreadable-amount', firstLine)
-      const amountMinor = toMinorUnits(printed, currency) ?? t.fail('unreadable-amount', firstLine)
+      fee = payment.fee
+      const { currency, printed, amountText } = payment
+      const { rateText, rate, amountMinor } = payment.conversion
       const converted = multiplyByDecimal(printed, rate)
       // The bank rounds the converted amount plus fee (to 0.05 in the sample): within 0.05.
       controls.near(
@@ -618,7 +659,7 @@ function readEntry(raw: RawEntry, n: number, holder: Holder, controls: Controls)
         5,
         { entry: n, page: raw.page },
       )
-      original = { currency, amountMinor, rate: rateText ?? '', fee }
+      original = { currency, amountMinor, rate: rateText, fee }
       originalText = amountText
       description = `${merchant} (${currency} ${amountText})`
     }
@@ -755,5 +796,5 @@ function readEntry(raw: RawEntry, n: number, holder: Holder, controls: Controls)
       balanceAfter: raw.balance,
     },
   }
-  return { transaction, entry }
+  return { transaction, entry, partlyRead }
 }

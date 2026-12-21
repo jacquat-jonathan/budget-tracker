@@ -161,6 +161,7 @@ export function ImportPage() {
           source: read.statement.source,
           identity: read.statement.identity,
           controls: read.statement.controls,
+          warnings: read.statement.warnings,
           entryCount: read.statement.entries.length,
         },
         notSent: batch.notSent,
@@ -294,7 +295,7 @@ function Refused({ refusal, onAnother }: { refusal: StatementRefusal; onAnother:
           <div className="flex flex-col gap-1 text-sm">
             <span className="text-muted-foreground">{t('import.refused.lineLabel')}</span>
             <code className="rounded-md bg-muted px-2 py-1 font-mono text-xs">
-              <ExternalText>{line}</ExternalText>
+              <ExternalText className="whitespace-pre-line">{line}</ExternalText>
             </code>
           </div>
         )}
