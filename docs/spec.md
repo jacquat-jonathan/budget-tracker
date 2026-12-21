@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-653 rules (634 active, 0 planned), 29 conventions, 409 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
+653 rules (634 active, 0 planned), 29 conventions, 410 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -8495,6 +8495,20 @@ Related: D-450, D-658, C-CI-005
 
 Source: owner-request: project audit, all steps, 2026-12-21; code: scripts/db/check-migrations.mjs
 
+### D-666 The deploy narrows the Content-Security-Policy to the one Supabase project (accepted)
+
+`public/.htaccess` keeps `*.supabase.co` in connect-src. After the build, the Deploy workflow replaces it in `dist/.htaccess` with the https and wss origins of `VITE_SUPABASE_URL`, then checks the policy that ships.
+
+**Why:** With the wildcard, a script running in the page could send budget data to any Supabase project. The address is already configured in one place, the repository variable.
+
+**Rejected:**
+
+- Writing the project's address in `public/.htaccess`: a second place to change when the project moves, and the checks of pull requests use a placeholder project.
+
+Related: C-CSP-001, D-657
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: .github/scripts/narrow-csp.mjs
+
 ## Open questions
 
 - **Q-001** (resolved by D-045) May a member add, edit or remove an income that belongs to another member?
@@ -8902,11 +8916,11 @@ Source: owner-request: project audit, all steps, 2026-12-21; code: scripts/db/ch
   - Related: R-IMPORT-092, R-IMPORT-219, D-314
   - Source: owner-request: coordinator brief for the step 6 screens (part B, import), 2026-11-16
 - **Q-280** What bounds a request body before import_with_token runs on the hosted project, and is anything needed in front of it?
-  - Context: PostgREST reads and parses the whole body before the function runs; locally a 50 MB body with an unknown token was parsed in 1.0 s and 200 MB in 4.1 s, the database growing from 0.33 to 1.77 GiB. The function checks 2 MB only once it runs. To verify at the deployment step: the hosted gateway's body limit; if it is large, a limit in front of the API (docs/deployment.md).
+  - Context: PostgREST reads and parses the whole body before the function runs; locally a 50 MB body with an unknown token was parsed in 1.0 s and 200 MB in 4.1 s, the database growing from 0.33 to 1.77 GiB. The function checks 2 MB only once it runs. To verify at the deployment step: the hosted gateway's body limit; if it is large, a limit in front of the API (docs/deployment.md). Checked on the hosted project on 2026-12-21: bodies of 1, 3 and 10 MB all reached the function (400 invalid_token in 0.5 to 1.9 s), so nothing bounds them at 10 MB. A 50 MB body got no answer within 90 s, so whether a limit exists above 10 MB is unknown. The project answered normally afterwards. Still to decide: whether to put a limit in front of the API.
   - Related: R-IMPORT-250, D-378, D-453
   - Source: owner-request: coordinator brief for the step 6 database fix round 2 (re-review at 747686c), 2026-11-16
 - **Q-281** Should anonymous calls be rate-limited before the database (per address, at the gateway)?
-  - Context: Busy answers cost about 1.5 ms each and count nothing; 40 parallel loops on one token still take connections from the API's pool, and a member of another budget then saw a median of 115 to 206 ms (worst 635 ms) instead of 7 to 9 ms. Only a limit in front of PostgREST can bound that; to check at the deployment step with Q-280.
+  - Context: Busy answers cost about 1.5 ms each and count nothing; 40 parallel loops on one token still take connections from the API's pool, and a member of another budget then saw a median of 115 to 206 ms (worst 635 ms) instead of 7 to 9 ms. Only a limit in front of PostgREST can bound that; to check at the deployment step with Q-280. Checked on the hosted project on 2026-12-21: 300 quick calls from one address, 20 at a time, were all answered by the function (400), none with 429: the gateway does not limit calls per address at that rate. Still to decide: accept it, or put a limit in front of the API.
   - Related: D-453, R-SECURITY-340
   - Source: owner-request: coordinator brief for the step 6 database fix round 2 (re-review at 747686c), 2026-11-16
 - **Q-282** (resolved by D-467) When a period start moves onto or before a debt's opening and back again, how should the debt's interest come back, and should the later entries follow the history?

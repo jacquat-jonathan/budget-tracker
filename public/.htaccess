@@ -93,8 +93,8 @@
 # Security headers
 #
 # Content-Security-Policy: the app loads only its own files and talks to Supabase over
-# https (REST, Auth) and wss (Realtime). connect-src allows any *.supabase.co project;
-# docs/deployment.md explains how to narrow it to this project's URL.
+# https (REST, Auth) and wss (Realtime). connect-src allows any *.supabase.co project
+# here; the deploy narrows it to the one project (.github/scripts/narrow-csp.mjs).
 # style-src needs 'unsafe-inline' for the style attributes set by UI components.
 # ---------------------------------------------------------------------------
 <IfModule mod_headers.c>

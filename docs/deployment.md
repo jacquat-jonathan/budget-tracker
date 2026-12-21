@@ -188,6 +188,9 @@ seq 300 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST \
   (locally from 7 to 9 ms to a median of 115 to 206 ms). Decide with Q-281 whether to accept
   that or to put a limit in front of the API, and write the answer there.
 
+**Found on 2026-12-21:** 1, 3 and 10 MB all reached the function, 50 MB got no answer, and all 300
+calls were answered 400: neither limit exists at those sizes. Q-280 and Q-281 hold the decision.
+
 **Check:** you have both answers written down, and Q-280 and Q-281 say what was found.
 
 ### 7. Infomaniak: site folder, HTTPS and an FTP-only deploy user
@@ -247,27 +250,23 @@ Only the two `VITE_SUPABASE_*` values (and the base path) reach the browser.
 **Check:** `gh secret list` shows the three secrets and `gh variable list` the five
 variables.
 
-### 9. Narrow the Content-Security-Policy to your project (recommended)
+### 9. The Content-Security-Policy names your project only
 
-`public/.htaccess` allows the browser to connect to any `*.supabase.co` project. Replace in
-its `Content-Security-Policy` line
+`public/.htaccess` allows the browser to connect to any `*.supabase.co` project. The Deploy
+workflow replaces that with the project of `VITE_SUPABASE_URL` in the built file, over https and
+wss (`.github/scripts/narrow-csp.mjs`), then checks the result: nothing to edit. For a build
+uploaded by hand, run it yourself after the build:
 
-```
-connect-src 'self' https://*.supabase.co wss://*.supabase.co;
-```
-
-with your project only:
-
-```
-connect-src 'self' https://<ref>.supabase.co wss://<ref>.supabase.co;
+```sh
+node .github/scripts/narrow-csp.mjs dist/.htaccess https://<ref>.supabase.co
 ```
 
-and commit. If the project is served from a custom domain instead of `*.supabase.co`, list
-that domain (https and wss) the same way, or the app cannot reach Supabase. Keep
-`script-src 'self'` as it is: the app has no inline script (C-CSP-001, C-CSP-002).
+If the project is served from a custom domain instead of `*.supabase.co`, nothing changes:
+the script writes that domain. Keep `script-src 'self'` as it is: the app has no inline
+script (C-CSP-001, C-CSP-002).
 
-**Check:** `node .github/scripts/check-csp.mjs public/.htaccess https://<ref>.supabase.co`
-prints nothing and exits 0 (`echo $?` prints 0).
+**Check:** after a deploy, `curl -sI https://budget.example.ch/ | grep -i content-security`
+names your project and no `*`.
 
 ### 10. Check, once more, that the migrations are on the project
 
@@ -631,7 +630,7 @@ the way back for the data.
 - Whether Infomaniak's Apache honours every rule of `.htaccess`: the rewrite to
   `index.html`, the real 404 for missing files under `assets/`, the security headers
   (including the Content-Security-Policy), the caching headers and compression. They were
-  checked with stock Apache 2.4 only. Step 12 checks them on the real host.
+  checked with stock Apache 2.4 first, and on the live site on 2026-12-21. Step 12 repeats it.
 - The hosted project's request body limit and rate limits (step 6, Q-280, Q-281).
 - Email delivery: whether the confirmation and reset emails arrive, from your sender, and
   are not filtered as spam (step 13).

@@ -201,7 +201,8 @@ jobs:
         run: |
           test -f dist/index.html || { echo "::error::dist/index.html is missing"; exit 1; }
           test -f dist/.htaccess || { echo "::error::dist/.htaccess is missing"; exit 1; }
-          # Check the policy that actually ships.
+          # The browser may talk to this project only; then check the policy that actually ships.
+          node .github/scripts/narrow-csp.mjs dist/.htaccess "$VITE_SUPABASE_URL"
           node .github/scripts/check-csp.mjs dist/.htaccess "$VITE_SUPABASE_URL"
 
       - name: Upload over FTPS
