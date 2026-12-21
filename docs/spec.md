@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-653 rules (634 active, 0 planned), 29 conventions, 410 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
+653 rules (634 active, 0 planned), 29 conventions, 411 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -8508,6 +8508,20 @@ Source: owner-request: project audit, all steps, 2026-12-21; code: scripts/db/ch
 Related: C-CSP-001, D-657
 
 Source: owner-request: project audit, all steps, 2026-12-21; code: .github/scripts/narrow-csp.mjs
+
+### D-667 Backups are encrypted dumps taken by the owner's computer, with one command (accepted)
+
+`npm run db:backup` dumps the hosted `auth`, `public` and `private` data (without the migration-filled private.period_keyed_tables), encrypts it on the way to the file, reads the file back and refuses an incomplete one. The database password and the passphrase come from the environment or the macOS keychain. A launchd job can run it weekly (docs/deployment.md).
+
+**Why:** The dump holds email addresses and password hashes, and the manual steps left it unencrypted on disk until someone encrypted it.
+
+**Rejected:**
+
+- A scheduled GitHub workflow: the database password would be in CI (D-658), and the repository is public.
+
+Related: D-658
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: scripts/db/backup.sh
 
 ## Open questions
 
