@@ -60,8 +60,8 @@ Follow `docs/deployment.md`. What can only be known there is listed under "What 
 known once it is deployed" and "Statements not verified": the hosted request body and rate
 limits (`Q-280`, `Q-281`, step 6), "Confirm email" on (step 4), mail delivery (step 13),
 Infomaniak's Apache honouring `public/.htaccess` (step 12), the Content-Security-Policy
-narrowed to the project and checked (step 9). Until the first deployment migrations are
-corrected in place (`D-450`); after it every schema change is a new migration.
+narrowed to the project and checked (step 9). The app is live since v0.1.0 (2026-11-23): every
+schema change is a new migration, checked by `npm run db:check-migrations` (`D-450`, `D-665`).
 
 ## Working in this repository
 
@@ -74,5 +74,3 @@ Also in `CLAUDE.md`. Kept here:
   browser and the file never leaves the device.
 - Push only to the branch the session names unless the owner says otherwise; a pull request
   stays unmerged until the owner says so.
-- `CI passed` must be set by the owner as the required status check on `main` (repository
-  settings; see `docs/ci.md`). Until then a red pull request can still be merged.
