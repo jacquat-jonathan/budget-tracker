@@ -300,7 +300,9 @@ verified), in this order, so a visitor never gets a page whose files are missing
 1. new files of `assets/` only (their names carry a content hash);
 2. the other files except `index.html` and `version.json`, written over in place;
 3. `index.html`, then `version.json`;
-4. a delete pass removing what is no longer in the build (old assets). It keeps
+4. a delete pass removing what is neither in the build nor in the release it replaces: that
+   release's assets stay for one more deploy, so a tab opened before it goes on working
+   (`.github/scripts/keep-live-assets.mjs`, D-670). It keeps
    `.well-known/`, `.user.ini` and `.infomaniak-maintenance.html` (Infomaniak's own files).
 
 Its log lists every file it uploaded or deleted. A dry run lists the same without changing

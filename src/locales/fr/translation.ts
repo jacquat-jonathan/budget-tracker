@@ -58,6 +58,7 @@ const core: Omit<Translation, LazyKey> = {
     fallbackName: 'Compte',
   },
   language: {
+    notLoaded: 'La langue n’a pas pu être téléchargée. Vérifiez votre connexion et réessayez.',
     label: 'Langue',
     en: 'English',
     fr: 'Français',

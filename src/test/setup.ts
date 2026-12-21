@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach, beforeAll, vi } from 'vitest'
 
-import i18n from '@/lib/i18n'
+import i18n, { i18nReady } from '@/lib/i18n'
 import { loadStrings } from '@/locales/lazy-strings'
 
 // The whole suite runs in parallel: a first render can take more than a second there.
@@ -36,6 +36,7 @@ Element.prototype.hasPointerCapture = vi.fn(() => false)
 Element.prototype.releasePointerCapture = vi.fn()
 
 beforeAll(async () => {
+  await i18nReady
   await i18n.changeLanguage('en')
   // A file that proves the pages wait for their own strings loads none here (it sets this flag).
   if ((globalThis as { skipStringPreload?: boolean }).skipStringPreload === true) return

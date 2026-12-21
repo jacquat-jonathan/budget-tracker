@@ -190,9 +190,10 @@ jobs:
           VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH }}
           SHA: ${{ steps.plan.outputs.sha }}
         run: |
-          npm run build
-          # Which commit is live: read by the migration check of the next deploy.
-          printf '{ "commit": "%s", "built": "%s" }\n' "$SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > dist/version.json
+          VITE_COMMIT="$SHA" npm run build
+          # version.json says which commit is live: read by the migration check of the next
+          # deploy and by open tabs. The live release's files stay for one more release.
+          node .github/scripts/keep-live-assets.mjs "$SITE_URL" dist "$SHA"
 
       - name: Check build output
         if: steps.plan.outputs.skip != 'true'
@@ -246,7 +247,8 @@ jobs:
           #    written over in place.
           # 3. index.html, which switches visitors to the new assets, then version.json, which
           #    records the release only once it is live.
-          # 4. Delete files that are no longer in the build (old hashed assets).
+          # 4. Delete files that are neither in the build nor in the release before it (old hashed
+          #    assets; keep-live-assets.mjs copied that release's into dist/).
           lftp -c "$connect; set xfer:make-backup no; \
                    $m --parallel=2 --ignore-time dist/assets/ '${remote}assets/'; \
                    $m --overwrite -x '^index\.html$' -x '^version\.json$' -x '^assets/' dist/ '$remote'; \

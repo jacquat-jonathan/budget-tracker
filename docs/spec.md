@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-654 rules (635 active, 0 planned), 29 conventions, 412 decisions, 58 open questions. 0 rules and conventions are marked **TEST PENDING**.
+656 rules (637 active, 0 planned), 29 conventions, 414 decisions, 58 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -343,6 +343,11 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   _active · enforced by test · F-SHELL_
   - Related: R-APP-001, R-APP-538
   - Source: owner-request: browser re-check of the screens (axe-core scan), 2026-11-17; code: src/components/layout/app-sidebar.tsx
+- **R-APP-541** When a page's code cannot be downloaded because another release is live, the app reloads itself, once per release, instead of asking the user to check the connection.
+  _active · enforced by test · F-SHELL_
+  - Why: A deploy replaces the files an open tab still refers to.
+  - Related: R-APP-532, D-670
+  - Source: owner-request: project audit, all steps, 2026-12-21; code: src/components/page-load-boundary.tsx
 
 ### Accounts and sign-in
 
@@ -569,6 +574,10 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
 - **R-I18N-002** The UI language the user chooses is remembered in the browser and set as the page language.
   _active · enforced by test · F-SHELL_
   - Source: code: src/lib/i18n.ts
+- **R-I18N-003** Only the language shown is downloaded (and English when the browser's language is neither English nor French). A switch of language happens once the other one is downloaded; when it cannot be, the language stays and a message says so.
+  _active · enforced by test · F-SHELL_
+  - Related: D-669, R-I18N-002
+  - Source: owner-request: project audit, all steps, 2026-12-21; code: src/locales/load.ts
 
 ### Budgets
 
@@ -6738,7 +6747,7 @@ Pickers (transaction, subscription, debt, rule) drop the categories flagged is_t
 
 Source: owner-request: coordinator brief for the step 6 screens (part B, import), 2026-11-16
 
-### D-448 Page strings load with the pages (accepted)
+### D-448 Page strings load with the pages (superseded by D-669)
 
 The strings of the import (step 6), the comparison (step 5) and the subscriptions, debts, charges and corrections (step 4) are three chunks (src/locales/groups), loaded with the budget pages by their lazy routes, which wait for them before rendering, so no key shows while they load. The first load keeps the shell, the sign-in pages, the errors and the catch-up screen. Their keys stay typed from the English files. The tests load every group up front.
 
@@ -8542,6 +8551,35 @@ Source: owner-request: project audit, all steps, 2026-12-21; code: scripts/db/ba
 Related: R-IMPORT-536, D-633
 
 Source: owner-request: project audit, all steps, 2026-12-21
+
+### D-669 Strings load one language at a time, and with their pages (supersedes D-448) (accepted)
+
+As in D-448, the strings of the import, the comparison, step 4 and step 7 are chunks of their own, which the budget pages wait for. Each chunk now holds one language, and so do the core strings: i18next loads a language when it first needs it (src/locales/load.ts). Keys stay typed from the English files.
+
+**Why:** Every visit downloaded English and French. D-448 rejected this because a switch then waits for a download: a switch is rare, the wait is short, and the language changes only once its strings are there.
+
+**Rejected:**
+
+- Keeping both languages in every chunk (D-448): each visit pays for a language it does not show.
+
+Related: D-448, R-I18N-003
+
+Source: owner-request: project audit, all steps, 2026-12-21
+
+### D-670 A deploy keeps the files of the release it replaces (accepted)
+
+`/version.json` lists the assets a release made. The next deploy copies the live release's assets into its own upload, so they are deleted one release later. A tab that still misses a file reloads when `/version.json` names another commit (R-APP-541).
+
+**Why:** The deploy deleted the old assets at once: a tab opened before it failed on the next page it visited.
+
+**Rejected:**
+
+- Never deleting assets: the folder grows with every release.
+- A service worker that offers the update: much more machinery for a household app.
+
+Related: D-657, R-APP-541
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: .github/scripts/keep-live-assets.mjs
 
 ## Open questions
 
