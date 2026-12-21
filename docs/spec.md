@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-652 rules (633 active, 0 planned), 28 conventions, 406 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
+653 rules (634 active, 0 planned), 28 conventions, 407 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -2057,10 +2057,10 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   - Why: No test can prove that a file is never sent; review the import code for any upload of the file or its text.
   - Related: D-127
   - Source: owner-request: coordinator decisions on the sample statements for the import, 2026-11-16
-- **R-IMPORT-087** Every entry of a statement's transaction table becomes exactly one candidate transaction; opening and closing balances, carried-forward lines, subtotals and totals, the previous bill total, the payment received on a card bill and card headings never do.
+- **R-IMPORT-087** Every entry of a statement's transaction table becomes exactly one candidate transaction, except a payment to several payees, which becomes one per payee (R-IMPORT-535); opening and closing balances, carried-forward lines, subtotals and totals, the previous bill total, the payment received on a card bill and card headings never do.
   _active · enforced by test · F-IMPORT_
-  - Related: R-IMPORT-084
-  - Source: owner-request: coordinator decisions on the sample statements for the import, 2026-11-16; docs/import-sources.md: What is not a transaction
+  - Related: R-IMPORT-084, R-IMPORT-535
+  - Source: owner-request: coordinator decisions on the sample statements for the import, 2026-11-16; docs/import-sources.md: What is not a transaction; owner-request: a real November statement imported a payment to several payees as one expense, 2026-12-21
 - **R-IMPORT-088** A parsed statement must add up to what it prints (column totals, running balances, card and bill totals); otherwise the import is refused with an explanation, and nothing is imported.
   _active · enforced by test · F-IMPORT_
   - Why: A parser that misses or misreads a line on a layout it does not know would otherwise import wrong amounts silently.
@@ -2424,6 +2424,11 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   - Why: The amount is proven by the statement's totals, but a fee, a card or a foreign currency may be missing: only the member can compare with the PDF.
   - Related: R-IMPORT-211, R-IMPORT-320, D-662
   - Source: owner-request: inform the user that something went wrong and on which lines, 2026-12-21
+- **R-IMPORT-535** On the Migros Bank account statement, a payment or standing order that prints an amount beside each payee becomes one candidate transaction per payee, with the payee's own amount, name and reference, each flagged on its own (card bill, own transfer); amounts that do not add up to the payment refuse the statement.
+  _active · enforced by test · F-IMPORT_
+  - Why: One expense for the whole group hides who was paid, and a group that starts with the card bill would be skipped with all its other payments.
+  - Related: R-IMPORT-087, R-IMPORT-088, R-IMPORT-212, D-663
+  - Source: owner-request: a real November statement imported a payment to several payees as one expense, 2026-12-21
 
 ### Accounts and planned transfers (money flow)
 
@@ -8335,6 +8340,20 @@ Inside a statement the parser recognises, an entry of a type it does not know is
 Related: R-IMPORT-087, R-IMPORT-088, R-IMPORT-211, R-IMPORT-534, D-337, Q-201, Q-202, Q-203
 
 Source: owner-request: a real November statement refused on a card entry, relax it and name the lines, 2026-12-21
+
+### D-663 A Migros payment to several payees is split by the amounts printed beside them (accepted)
+
+Under a Paiement or Ordre permanent, an amount that ends at the right edge of the text column starts a payee: its name is the rest of that line, and the lines down to the next such amount are its address and reference. Each payee is an entry of its own, dated as the payment; the balance printed after the payment belongs to the last one. The amounts must add up to the payment, and a line before the first amount refuses the statement.
+
+**Why:** The sample had no such payment. The real November statement has two: one was imported as a single expense named after the first payee and its amount, the other began with Viseca and was proposed as a card bill to skip, insurance premiums included.
+
+**Rejected:**
+
+- Keeping one entry and letting the member split it by hand: the statement has every amount, and the card-bill flag would still cover the whole group.
+
+Related: R-IMPORT-087, R-IMPORT-088, R-IMPORT-212, R-IMPORT-535
+
+Source: owner-request: a real November statement imported a payment to several payees as one expense, 2026-12-21
 
 ### D-654 A moved transaction is said once, as a move (accepted)
 

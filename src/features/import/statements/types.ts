@@ -198,6 +198,7 @@ export type ControlId =
   | 'summary-credits'
   | 'summary-closing-balance'
   | 'final-balance'
+  | 'grouped-payment-total'
   | 'card-purchase-amount'
   | 'foreign-currency-amount'
   // card bill

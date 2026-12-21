@@ -142,7 +142,8 @@ Invented examples, laid out as the columns are; continuation lines sit under the
 Pattern, once the lines are joined: `Achat <merchant> <DD.MM.YYYY> <HH:MM> Carte: <card> Montant:
 <CUR> <amount>`. The purchase date and time are inside the text; the value date equals the purchase
 date; the booking date is one to four days later. `<card>` is the masked debit card, six digits,
-six asterisks, four digits. `Montant:` repeats the amount in the purchase currency.
+six asterisks, four digits. `Montant:` repeats the amount in the purchase currency,
+with a comma between thousands (`CHF 1,000.00`), unlike the columns (`1'000.00`).
 
 A card entry whose text after `Carte:` does not match this pattern is still imported, with the amount
 of its column, and the import shows its lines as a warning (D-662).
@@ -197,6 +198,22 @@ payee's name, street, postcode and town, and for a QR bill the 27-digit QR refer
          Rue de l'Exemple 1
          9999 Exempleville
          00 00000 00000 00000 00000 00000             12'345.60
+```
+
+**Payment to several payees** (one e-banking order, debit): `Paiement` with the total in the Débits
+column, then for each payee its name with its own amount at the right edge of the text column
+(ending about 3 pt before `Valeur`), its address and its QR reference. The day's balance, if any, is
+on the last line. It is imported as one entry per payee; the amounts must add up to the total (D-663):
+
+```text
+10.02.25 Paiement                                   10.02.25  350.00
+         Exemple Energie SA               300.00
+         Rue de l'Exemple 1
+         9999 Exempleville
+         00 00000 00000 00000 00000 00000
+         Exemple Assurance SA              50.00
+         Case postale
+         9999 Exempleville                            12'345.60
 ```
 
 **Standing order** (debit): `Ordre permanent`, then the payee's name, street, postcode and town. No
@@ -256,7 +273,7 @@ There were no interest, fee or account-charge lines in the sample (see open poin
   trailing `DD.MM.YY` of the first text line as the value date.
 - **Amount-looking strings in the text column** (`Montant: CHF` wrapped and the amount alone on the
   next line, or an `EUR 23.80 ...` line) are text, not amounts: only amounts at x ≥ the Valeur
-  column count.
+  column count, except the payees' amounts of a payment to several payees (above).
 - The totals and `Report à nouveau` lines use a second font (bold).
 - The value-date and amount columns hold nothing on continuation lines, except the day's balance.
 
