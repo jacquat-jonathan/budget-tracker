@@ -492,49 +492,65 @@ Backups) for what is listed and for how many days. If nothing is listed, or noth
 download, **your own dumps are the only backup**. Take them anyway: they are yours, outside
 Supabase.
 
-**Take a dump** (needs Docker running; flags checked with `npx supabase db dump --help` of
-the pinned CLI 3.1.0):
+**Take a backup** (needs Docker running and the repository linked, step 2):
 
 ```sh
-mkdir -p ~/budget-backups/$(date +%F)
-npx supabase db dump --remote --data-only --use-copy \
-  --schema auth,public,private --exclude private.period_keyed_tables \
-  -f ~/budget-backups/$(date +%F)/data.sql
-npx supabase db dump --remote -f ~/budget-backups/$(date +%F)/schema.sql   # for reference
+npm run db:backup                    # into ~/budget-backups
+npm run db:backup -- /Volumes/Disk   # or into another folder, for example an external disk
 ```
 
-Run it from the repository folder (where `supabase/` is linked) or add
-`--workdir <repository>`. Why these flags:
+`scripts/db/backup.sh` dumps the accounts and the app's data (`auth`, `public`, `private`),
+encrypts the dump on the way to the file (AES-256, never unencrypted on disk), then reads the
+file back and refuses it when the accounts, budgets, periods and transactions are not all there.
+`private.period_keyed_tables` is left out: the migrations fill it, and restored on top of them it
+collides. The migration history is not in the file; the migrations recreate it.
 
-- `--schema auth,public,private`: the app's data is in `public` and `private`, the accounts
-  in `auth` (so the file holds email addresses and password hashes: keep it like a
-  password). The app uses no other schema (no file storage); a dump of every schema also
-  holds storage tables that the restore is not allowed to write (`permission denied`,
-  seen locally).
-- `--exclude private.period_keyed_tables`: that table is filled by the migrations
-  themselves; restored on top of them it collides (`duplicate key`, seen locally).
-- The migration history (`supabase_migrations`) is never in a data dump; the migrations
-  recreate it.
+**Once, before the first backup,** put its two secrets in the macOS keychain (each command asks
+for the value, so it is in no file and no shell history):
 
-`schema.sql` is not needed for the restore below (the migrations make the schema); keep it to
-see what the database looked like at that date.
+```sh
+security add-generic-password -a "$USER" -s budget-tracker-db -w       # the database password
+security add-generic-password -a "$USER" -s budget-tracker-backup -w   # a new, long passphrase
+```
 
-**Where to keep it:** outside the computer and outside Supabase, encrypted: for example an
-encrypted archive (`gpg -c data.sql`, then delete the plain file) on a drive you own and in a
-second place (kDrive, another disk). Keep several dates; delete old ones on purpose.
+Keep the passphrase in your password manager too: **without it no backup can be read.** On
+another system, set `SUPABASE_DB_PASSWORD` and `BACKUP_PASSPHRASE` instead.
 
-**How often:** after each month's import at least, and before every release with migrations.
+**Where to keep it:** the folder is on the same computer. Point it at a synchronised folder
+(kDrive) or copy the files to a second place; they are encrypted. The script deletes nothing:
+delete old ones on purpose.
+
+**How often:** after each month's import at least, and before every release with migrations. To
+run it by itself every Sunday at 20:00 (or at the next wake-up), save this as
+`~/Library/LaunchAgents/ch.jacquatjonathan.budget-backup.plist` with the repository's path, then
+run `launchctl load` on that file. Docker must be running; the result is in the log file.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>ch.jacquatjonathan.budget-backup</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/zsh</string><string>-lc</string>
+    <string>cd /path/to/budget-tracker &amp;&amp; npm run db:backup</string></array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>20</integer></dict>
+  <key>StandardOutPath</key><string>/tmp/budget-backup.log</string>
+  <key>StandardErrorPath</key><string>/tmp/budget-backup.log</string>
+</dict></plist>
+```
 
 **Restore into a new project:**
 
 1. Create a new project and link it (steps 1 and 2).
 2. Push the migrations of the **same release** as the dump (step 3): this creates the schema,
    the migration history and the table left out of the dump.
-3. Load the data in one transaction that stops at the first error (`data.sql` turns off
+3. Load the data in one transaction that stops at the first error (the dump turns off
    triggers while it loads):
 
    ```sh
-   psql "<connection string>" --single-transaction --variable ON_ERROR_STOP=1 --file data.sql
+   npm run -s db:backup -- --decrypt ~/budget-backups/<file> \
+     | psql "<connection string>" --single-transaction --variable ON_ERROR_STOP=1
    ```
 
    The connection string is in the dashboard (the "Connect" button, with your database
@@ -542,10 +558,10 @@ second place (kDrive, another disk). Keep several dates; delete old ones on purp
 4. Do steps 4, 5 and 9 to 13 again for the new project (its URL and keys are new). Existing
    accounts sign in with the passwords they had.
 
-This was rehearsed on the local stack (2026-11-17): a household with 6 accounts, 1 budget,
-71 transactions, 5 periods and 4 transfers was dumped with the command above, the database
-reset to the migrations only (`npx supabase db reset --no-seed`), the file loaded with the
-`psql` command above, and every count came back equal. **Not verified** against a hosted
+This was rehearsed on a local stack, last on 2026-12-22 with the script: 3 accounts, 3 budgets, 33
+periods, 49 transactions, 2 import batches and 2 transfers were backed up, the database reset to
+the migrations only (`npx supabase db reset --no-seed`), the backup loaded as above, and every
+count and the sum of the transactions came back equal. **Not verified** against a hosted
 project, where the `postgres` role's rights on the `auth` schema may differ: if the load stops
 with a permission error on `auth`, write down the message and ask Supabase support how to
 import users.
