@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-657 rules (638 active, 0 planned), 29 conventions, 415 decisions, 58 open questions. 0 rules and conventions are marked **TEST PENDING**.
+657 rules (638 active, 0 planned), 29 conventions, 416 decisions, 58 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -8600,6 +8600,21 @@ The error page and uncaught errors call `report_client_error`, which writes `pri
 Related: R-APP-542, D-006
 
 Source: owner-request: project audit, all steps, 2026-12-21; code: supabase/migrations/20261222110000_client_errors.sql
+
+### D-672 A few browser tests of the production build run on every pull request (accepted)
+
+Playwright runs three kinds of test in Chromium against the local Supabase stack: the household's main journey, a PDF import, and an axe scan of every page, light and dark. The build is served with the shipped Content-Security-Policy, and any console error fails the test.
+
+**Why:** The unit tests mock the database and run in jsdom, so nothing proved that the screens, the policy, the PDF reader and the real functions work together.
+
+**Rejected:**
+
+- Covering every screen in the browser: slower and more fragile than the unit tests that already do.
+- Running them only after the merge: a broken sign-in or import would reach dev.
+
+Related: C-CI-001, C-CI-002, D-656
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: e2e/household.spec.ts
 
 ## Open questions
 

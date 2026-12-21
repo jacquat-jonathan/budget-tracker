@@ -15181,6 +15181,22 @@
         "owner-request: project audit, all steps, 2026-12-21",
         "code: supabase/migrations/20261222110000_client_errors.sql"
       ]
+    },
+    {
+      "id": "D-672",
+      "title": "A few browser tests of the production build run on every pull request",
+      "decision": "Playwright runs three kinds of test in Chromium against the local Supabase stack: the household's main journey, a PDF import, and an axe scan of every page, light and dark. The build is served with the shipped Content-Security-Policy, and any console error fails the test.",
+      "why": "The unit tests mock the database and run in jsdom, so nothing proved that the screens, the policy, the PDF reader and the real functions work together.",
+      "rejected": [
+        "Covering every screen in the browser: slower and more fragile than the unit tests that already do.",
+        "Running them only after the merge: a broken sign-in or import would reach dev."
+      ],
+      "status": "accepted",
+      "related": ["C-CI-001", "C-CI-002", "D-656"],
+      "source": [
+        "owner-request: project audit, all steps, 2026-12-21",
+        "code: e2e/household.spec.ts"
+      ]
     }
   ],
   "conventions": [

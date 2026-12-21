@@ -8,7 +8,14 @@ import tseslint from 'typescript-eslint'
 
 export default defineConfig([
   // .claude holds local agent worktrees (gitignored): never part of the project.
-  globalIgnores(['dist', 'coverage', 'supabase', 'src/lib/database.types.ts', '.claude']),
+  globalIgnores([
+    'dist',
+    'coverage',
+    'test-results',
+    'supabase',
+    'src/lib/database.types.ts',
+    '.claude',
+  ]),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -66,7 +73,7 @@ export default defineConfig([
   },
   {
     // Plain Node tooling (spec checker and renderer).
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'e2e/**/*.mjs'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
   },

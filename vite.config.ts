@@ -47,7 +47,8 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
       // Local agent worktrees (.claude/worktrees, git-ignored) hold copies of the tests.
-      exclude: [...configDefaults.exclude, '.claude/**'],
+      // e2e/ holds the browser tests, run by Playwright (`npm run test:e2e`).
+      exclude: [...configDefaults.exclude, '.claude/**', 'e2e/**'],
       css: false,
       // `npm run test:coverage`: a measure to find gaps with, no threshold.
       coverage: {
