@@ -23,23 +23,6 @@ All as open questions, none blocks anything:
 - The older questions in `docs/spec.md`, in particular the statement-format ones (`Q-200` to
   `Q-216`) and `Q-280`, `Q-281`.
 
-## Tests that would not catch a deliberate break
-
-Found by the independent review of planned transfers; the code is right, the tests are loose.
-Breaks that no test notices today:
-
-- manual transfers recorded by the catch-up;
-- the next due date limited to the current period, or using the latest terms for the first
-  version;
-- a carry-over matched by due date, or only in the first period;
-- an income name on period rows;
-- "due today" treated as upcoming;
-- the period number filter, or the number not passed to the row lock;
-- "today" treated as next month at creation;
-- the income preview starting from the current period;
-- the money flow's planned and set-aside figures taken from listed rows, extra income as
-  zero, spent a day short.
-
 ## Never verified
 
 - Real email: that the confirmation and reset messages arrive, from the right sender.
