@@ -62,7 +62,8 @@ export const MIGROS_ACCOUNT_HEADING = ['Date', 'Texte', 'Valeur', 'Débits', 'Cr
 const PAGE_FOOTER = /^Page \d+ \/ \d+$/
 const CLOSING_NOTICE = /^Nous vous prions de vérifier cet extrait\b/
 const SHORT_DATE_AT_END = /^(.*) (\d{2}\.\d{2}\.\d{2})$/
-const AMOUNT_TEXT = String.raw`[\d'’]+\.\d{2}`
+// Inside a card entry's text the bank separates thousands with a comma ("CHF 1,000.00").
+const AMOUNT_TEXT = String.raw`(?:\d{1,3}(?:,\d{3})+|[\d'’]+)\.\d{2}`
 const CARD_ENTRY = new RegExp(
   String.raw`^(Achat|Crédit) (.+?) (\d{2}\.\d{2}\.\d{4}) ([01]\d|2[0-3]):([0-5]\d) Carte: (\d{6}\*{6}\d{4}) ` +
     String.raw`Montant: ([A-Z]{3}) (${AMOUNT_TEXT})` +
@@ -99,6 +100,8 @@ interface CellLine {
   line: TextLine
   date: TextItem | null
   text: string
+  /** An amount printed at the right edge of the text column, and the text without it. */
+  part: { amount: Rappen; text: string } | null
   value: TextItem | null
   debit: Rappen | null
   credit: Rappen | null
@@ -173,7 +176,49 @@ function cells(line: TextLine, columns: Columns): CellLine {
       t.fail('unexpected-item', line)
     }
   }
-  return { line, date, text: joinItems(text), value, ...amounts }
+  return { line, date, text: joinItems(text), part: partOf(text, columns), value, ...amounts }
+}
+
+/** The bank prints the amounts of a grouped payment about 3 pt before the Valeur column. */
+const PART_AMOUNT_GAP = 8
+
+function partOf(text: readonly TextItem[], columns: Columns): CellLine['part'] {
+  const last = text.at(-1)
+  if (!last || text.length < 2) return null
+  if (last.right > columns.value.x || last.right < columns.value.x - PART_AMOUNT_GAP) return null
+  const amount = readAmount(collapseSpaces(last.str))
+  return amount === null ? null : { amount, text: joinItems(text.slice(0, -1)) }
+}
+
+/**
+ * A payment to several payees is one entry with the total, then for each payee a line with the
+ * name and its amount, the address and the reference. One raw entry per payee; the balance
+ * printed after the payment is the one after its last payee. Null for any other entry.
+ */
+// R-IMPORT-535: a grouped payment is one candidate per payee.
+function splitGroupedPayment(raw: RawEntry): RawEntry[] | null {
+  const [label, ...rest] = raw.lines
+  if (!label || (label.text !== 'Paiement' && label.text !== 'Ordre permanent')) return null
+  if (raw.direction !== 'debit' || rest.every((cell) => cell.part === null)) return null
+  const parts: RawEntry[] = []
+  for (const cell of rest) {
+    if (cell.part) {
+      parts.push({
+        ...raw,
+        page: cell.line.page,
+        amount: cell.part.amount,
+        balance: null,
+        lines: [label, { ...cell, text: cell.part.text }],
+      })
+    } else {
+      const current = parts.at(-1)
+      if (!current) t.fail('malformed-entry', cell.line)
+      current.lines.push(cell)
+    }
+  }
+  const last = parts.at(-1)
+  if (last) last.balance = raw.balance
+  return parts
 }
 
 interface Holder {
@@ -406,7 +451,18 @@ export function parseMigrosAccount(pages: PageLines[]): MigrosAccountParse {
   let running = opening
   let sumOfDebits = 0
   let sumOfCredits = 0
-  raw.forEach((entry, index) => {
+  const candidates = raw.flatMap((entry, index) => {
+    const parts = splitGroupedPayment(entry)
+    if (!parts) return [entry]
+    controls.equal(
+      'grouped-payment-total',
+      entry.amount,
+      parts.reduce((sum, part) => sum + part.amount, 0),
+      { page: entry.page, entry: index + 1 },
+    )
+    return parts
+  })
+  candidates.forEach((entry, index) => {
     const n = index + 1
     const { transaction, entry: normalised, partlyRead } = readEntry(entry, n, holder, controls)
     if (partlyRead) {
@@ -519,8 +575,9 @@ interface CardPayment {
 function readCardPayment(text: string): CardPayment | null {
   const card = CARD_ENTRY.exec(text)
   if (!card) return null
-  const [currency = '', amountText = '', rateCurrency, rateAmountText, rateText, feeText] =
-    card.slice(7)
+  const [currency = '', amountText = '', rateCurrency, rateAmountText, rateText, feeText] = card
+    .slice(7)
+    .map((part: string | undefined) => part?.replaceAll(',', "'"))
   const printed = readAmount(amountText)
   const fee = feeText === undefined ? null : readAmount(feeText)
   if (printed === null || (feeText !== undefined && fee === null)) return null

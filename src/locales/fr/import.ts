@@ -126,6 +126,7 @@ export const importFr: Translation['import'] = {
     'summary-debits': 'les débits du récapitulatif',
     'summary-credits': 'les crédits du récapitulatif',
     'summary-closing-balance': 'le solde final du récapitulatif',
+    'grouped-payment-total': 'le total d’un paiement à plusieurs bénéficiaires',
     'final-balance': 'le solde final',
     'card-purchase-amount': 'le montant d’un achat par carte',
     'foreign-currency-amount': 'un montant en monnaie étrangère',

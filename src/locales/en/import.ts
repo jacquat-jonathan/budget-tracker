@@ -118,6 +118,7 @@ export const importEn = {
     'summary-debits': 'the debits of the summary',
     'summary-credits': 'the credits of the summary',
     'summary-closing-balance': 'the closing balance of the summary',
+    'grouped-payment-total': 'the total of a payment to several payees',
     'final-balance': 'the final balance',
     'card-purchase-amount': 'a card purchase’s amount',
     'foreign-currency-amount': 'a foreign currency amount',

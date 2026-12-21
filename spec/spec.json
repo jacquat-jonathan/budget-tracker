@@ -3550,14 +3550,15 @@
     {
       "id": "R-IMPORT-087",
       "area": "import",
-      "statement": "Every entry of a statement's transaction table becomes exactly one candidate transaction; opening and closing balances, carried-forward lines, subtotals and totals, the previous bill total, the payment received on a card bill and card headings never do.",
+      "statement": "Every entry of a statement's transaction table becomes exactly one candidate transaction, except a payment to several payees, which becomes one per payee (R-IMPORT-535); opening and closing balances, carried-forward lines, subtotals and totals, the previous bill total, the payment received on a card bill and card headings never do.",
       "feature": "F-IMPORT",
       "status": "active",
       "enforcement": "test",
-      "related": ["R-IMPORT-084"],
+      "related": ["R-IMPORT-084", "R-IMPORT-535"],
       "source": [
         "owner-request: coordinator decisions on the sample statements for the import, 2026-11-16",
-        "docs/import-sources.md: What is not a transaction"
+        "docs/import-sources.md: What is not a transaction",
+        "owner-request: a real November statement imported a payment to several payees as one expense, 2026-12-21"
       ]
     },
     {
@@ -9042,6 +9043,19 @@
       "related": ["R-IMPORT-211", "R-IMPORT-320", "D-662"],
       "source": [
         "owner-request: inform the user that something went wrong and on which lines, 2026-12-21"
+      ]
+    },
+    {
+      "id": "R-IMPORT-535",
+      "area": "import",
+      "statement": "On the Migros Bank account statement, a payment or standing order that prints an amount beside each payee becomes one candidate transaction per payee, with the payee's own amount, name and reference, each flagged on its own (card bill, own transfer); amounts that do not add up to the payment refuse the statement.",
+      "rationale": "One expense for the whole group hides who was paid, and a group that starts with the card bill would be skipped with all its other payments.",
+      "feature": "F-IMPORT",
+      "status": "active",
+      "enforcement": "test",
+      "related": ["R-IMPORT-087", "R-IMPORT-088", "R-IMPORT-212", "D-663"],
+      "source": [
+        "owner-request: a real November statement imported a payment to several payees as one expense, 2026-12-21"
       ]
     },
     {
@@ -14880,6 +14894,20 @@
       ],
       "source": [
         "owner-request: a real November statement refused on a card entry, relax it and name the lines, 2026-12-21"
+      ]
+    },
+    {
+      "id": "D-663",
+      "title": "A Migros payment to several payees is split by the amounts printed beside them",
+      "decision": "Under a Paiement or Ordre permanent, an amount that ends at the right edge of the text column starts a payee: its name is the rest of that line, and the lines down to the next such amount are its address and reference. Each payee is an entry of its own, dated as the payment; the balance printed after the payment belongs to the last one. The amounts must add up to the payment, and a line before the first amount refuses the statement.",
+      "why": "The sample had no such payment. The real November statement has two: one was imported as a single expense named after the first payee and its amount, the other began with Viseca and was proposed as a card bill to skip, insurance premiums included.",
+      "rejected": [
+        "Keeping one entry and letting the member split it by hand: the statement has every amount, and the card-bill flag would still cover the whole group."
+      ],
+      "status": "accepted",
+      "related": ["R-IMPORT-087", "R-IMPORT-088", "R-IMPORT-212", "R-IMPORT-535"],
+      "source": [
+        "owner-request: a real November statement imported a payment to several payees as one expense, 2026-12-21"
       ]
     },
     {

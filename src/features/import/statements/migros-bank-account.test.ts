@@ -205,6 +205,93 @@ describe('Migros Bank account: an item it does not understand refuses the statem
     })
   })
 
+  describe('a payment to several payees [R-IMPORT-535]', () => {
+    /** Turn the payment of 354.17 (page 2) into one of two payees; the balance is on its last line. */
+    function grouped(first: string, second: string): StatementTextDocument {
+      const document = loadFixture('migros-bank-account')
+      replaceText(document, 2, '8199 Altwiler', 'Assurance Exemple SA', 87.95)
+      addItem(document, 2, first, 281.9, 109.55, 25.4)
+      addItem(document, 2, second, 281.9, 87.95, 25.4)
+      return document
+    }
+
+    it('gives one entry per payee, with its own amount, address and reference', () => {
+      const normal = parsed(loadFixture('migros-bank-account'))
+      const statement = parsed(grouped('300.00', '54.17'))
+      const index = normal.entries.findIndex((entry) => entry.amount === 35417)
+      expect(statement.entries.slice(index, index + 2)).toMatchObject([
+        {
+          n: index + 1,
+          date: '2025-04-14',
+          amount: 30000,
+          direction: 'debit',
+          merchant: 'Fuelco AG',
+          description: 'Fuelco AG',
+          handling: 'import',
+          textLines: ['Paiement', 'Fuelco AG', 'Industriestr 9'],
+          details: { paymentReference: null, balanceAfter: null },
+        },
+        {
+          n: index + 2,
+          date: '2025-04-14',
+          amount: 5417,
+          merchant: 'Assurance Exemple SA',
+          description: 'Assurance Exemple SA',
+          handling: 'import',
+          details: { paymentReference: '439110354604614120816019138', balanceAfter: 1625587 },
+        },
+      ])
+      expect(statement.entries).toHaveLength(normal.entries.length + 1)
+      expect(statement.entries.map((entry) => entry.n)).toEqual(
+        statement.entries.map((_entry, i) => i + 1),
+      )
+      expect(statement.controls).toContainEqual(
+        expect.objectContaining({ id: 'grouped-payment-total', printed: 35417, computed: 35417 }),
+      )
+    })
+
+    it('skips only the card bill of a group that also pays someone else [R-IMPORT-212]', () => {
+      const document = loadFixture('migros-bank-account')
+      replaceText(document, 2, '8050 Zürich', 'Assurance Exemple SA', 392.9)
+      addItem(document, 2, "2'000.00", 275.5, 414.5, 31.8)
+      addItem(document, 2, '80.11', 286.5, 392.9, 20.8)
+      const entries = parsed(document).entries
+      const index = entries.findIndex((entry) => entry.amount === 200000)
+      expect(entries.slice(index, index + 2)).toMatchObject([
+        { hint: 'card-bill-payment', handling: 'skip-by-default' },
+        { amount: 8011, merchant: 'Assurance Exemple SA', hint: null, handling: 'import' },
+      ])
+    })
+
+    it('refuses a group whose amounts do not add up to the payment [R-IMPORT-088]', () => {
+      expect(refusal(grouped('300.00', '54.18'))).toMatchObject({
+        reason: 'does-not-add-up',
+        control: { id: 'grouped-payment-total', printed: 35417, computed: 35418 },
+      })
+    })
+
+    it('refuses a group whose first payee has no amount', () => {
+      const document = loadFixture('migros-bank-account')
+      addItem(document, 2, '354.17', 281.9, 87.95, 25.4)
+      expect(refusal(document)).toMatchObject({ problem: 'malformed-entry', page: 2 })
+    })
+  })
+
+  it('reads a card amount whose thousands are separated by a comma [R-IMPORT-089]', () => {
+    const document = loadFixture('migros-bank-account')
+    replaceText(
+      document,
+      1,
+      '498765******2031 Montant: CHF 2.01',
+      '498765******2031 Montant: CHF 1,002.01',
+    )
+    // Read completely: the text's amount is compared with the 2.01 of the column.
+    expect(refusal(document)).toMatchObject({
+      reason: 'does-not-add-up',
+      control: { id: 'card-purchase-amount', printed: 100201, computed: 201 },
+    })
+  })
+
   describe('a card entry whose end is not recognised [R-IMPORT-211] [R-IMPORT-534]', () => {
     const FIRST = 'Achat Petrol Alpina 31.03.2025 10:04 Carte:'
     const SECOND = '498765******2031 Montant: CHF 2.01'
