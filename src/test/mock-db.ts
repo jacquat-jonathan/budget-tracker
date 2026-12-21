@@ -700,6 +700,7 @@ export function createMockDb(tables: Partial<MockTables> = {}): MockDb {
       }
       return rows.length
     }),
+    report_client_error: handler(() => true),
     confirm_imports: handler((args) => {
       let confirmed = 0
       let left = 0

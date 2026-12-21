@@ -5,6 +5,7 @@ import { useRouteError } from 'react-router'
 
 import { StatusPage } from '@/components/status-page'
 import { Button } from '@/components/ui/button'
+import { reportError } from '@/lib/error-report'
 
 /** Router error boundary: unexpected render errors and failed lazy page loads. */
 export function RouteError() {
@@ -13,6 +14,7 @@ export function RouteError() {
 
   useEffect(() => {
     console.error(error)
+    reportError(error)
   }, [error])
 
   return (

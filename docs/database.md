@@ -2194,6 +2194,13 @@ transfer and occurrence; a checklist at most 1000 rows (the last one `'more'` be
 `p_from_period_id` (corrections) work; the writes from the current period answer
 `budget_ended`. No occurrence and no transaction after the last period.
 
+### Error reports
+
+**`report_client_error(p_release, p_page, p_name, p_message, p_stack) -> boolean`** Any signed-in
+user (R-APP-542, D-671). Keeps an unexpected error of the app in `private.client_errors`, each
+field cut to its bound, and answers `false` when the user already sent 20 in the last 24 hours.
+No API call reads the reports; those older than 90 days are deleted by the next report.
+
 ## Concurrent edits
 
 One mechanism for every editable record, now and in later steps (R-CONCURRENCY-070,
