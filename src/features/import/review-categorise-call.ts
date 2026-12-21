@@ -1,7 +1,9 @@
 import { unwrap } from '@/features/budgets/budget-queries'
 import type { Transaction } from '@/features/transactions/transaction-queries'
 import { formatCalendarDate } from '@/lib/date'
+import { dbErrorCode, dbErrorDetail, isBusyError } from '@/lib/db-errors'
 import { formatMoney } from '@/lib/money'
+import { OfflineError } from '@/lib/online'
 import { supabase } from '@/lib/supabase'
 
 /**
@@ -70,4 +72,37 @@ export async function categoriseAndConfirm(
     throw new NotConfirmed(after, error)
   }
   return after
+}
+
+/** The most rows one call takes (docs/database.md, categorise_imports). */
+export const MAX_ROWS_PER_CALL = 500
+
+/** Several rows, one category: all of them saved and confirmed, or none. Answers how many. */
+export async function categoriseImports(
+  budgetId: string,
+  rows: readonly Transaction[],
+  categoryId: string,
+): Promise<number> {
+  return unwrap(
+    await supabase.rpc('categorise_imports', {
+      p_budget_id: budgetId,
+      p_category_id: categoryId,
+      p_transaction_ids: rows.map((row) => row.id),
+      p_expected_revisions: rows.map((row) => row.revision),
+    }),
+  )
+}
+
+/** The row a refused categorise_imports names in its detail, if it does. */
+export function refusedRow(error: unknown, rows: readonly Transaction[]): Transaction | null {
+  const detail = dbErrorDetail(error)
+  if (typeof detail !== 'object' || detail === null || !('transaction_id' in detail)) return null
+  return rows.find((row) => row.id === detail.transaction_id) ?? null
+}
+
+/** Neither saved nor refused, as far as this browser knows: the answer never arrived. */
+export function isLostAnswer(error: unknown): boolean {
+  if (error instanceof OfflineError || isBusyError(error)) return false
+  const code = (error as { code?: unknown } | null)?.code
+  return dbErrorCode(error) === null && (typeof code !== 'string' || code === '')
 }
