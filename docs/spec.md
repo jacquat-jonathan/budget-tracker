@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-651 rules (632 active, 0 planned), 28 conventions, 405 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
+652 rules (633 active, 0 planned), 28 conventions, 406 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -2128,10 +2128,10 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   _active · enforced by test · F-IMPORT_
   - Related: D-332, R-IMPORT-085, R-IMPORT-086
   - Source: owner-request: coordinator brief for the step 6 statement parsers, 2026-11-16
-- **R-IMPORT-211** Inside a recognised statement, an entry of a type the parser does not know is kept, described by its first text line only, with its direction's default (imported if a debit, reviewed if a credit); an entry labelled as a known type that does not match that type's layout or column, an item outside the table's columns and a rotated or right-to-left item inside the table refuse the statement.
+- **R-IMPORT-211** Inside a recognised statement, an entry of a type the parser does not know is kept, described by its first text line only, with its direction's default (imported if a debit, reviewed if a credit); a Migros Bank account card entry that is readable up to its card label but not after it is kept with its date, its merchant and the amount of its column; any other entry labelled as a known type that does not match that type's layout or column, an item outside the table's columns and a rotated or right-to-left item inside the table refuse the statement.
   _active · enforced by test · F-IMPORT_
-  - Related: D-337, R-IMPORT-087
-  - Source: owner-request: coordinator brief for the step 6 statement parsers, 2026-11-16
+  - Related: D-662, R-IMPORT-087, R-IMPORT-534
+  - Source: owner-request: coordinator brief for the step 6 statement parsers, 2026-11-16; owner-request: a real November statement refused on a card entry, relax it and name the lines, 2026-12-21
 - **R-IMPORT-212** The statement parsers flag a card-bill payment (a payment or standing order whose payee names Viseca, in any case) and a transfer between the owner's own accounts (the holder's name, in either order, at the holder's address), and propose to skip them by default.
   _active · enforced by test · F-IMPORT_
   - Related: R-IMPORT-091, D-129, D-334
@@ -2419,6 +2419,11 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   _active · enforced by test · F-IMPORT_
   - Related: R-IMPORT-082
   - Source: owner-request: coordinator brief for the final fix round after the household walk-through, 2026-11-17; code: src/features/import/csv/csv-map.ts
+- **R-IMPORT-534** When an entry is kept although the end of its text was not recognised, the import says before anything is imported that it could not be read completely, with its number, its page and all its printed lines; those lines are shown on the device only and are never logged, stored or sent.
+  _active · enforced by test · F-IMPORT_
+  - Why: The amount is proven by the statement's totals, but a fee, a card or a foreign currency may be missing: only the member can compare with the PDF.
+  - Related: R-IMPORT-211, R-IMPORT-320, D-662
+  - Source: owner-request: inform the user that something went wrong and on which lines, 2026-12-21
 
 ### Accounts and planned transfers (money flow)
 
@@ -6411,7 +6416,7 @@ Related: R-IMPORT-218, R-IMPORT-101, D-115
 
 Source: owner-request: coordinator, review round of the step 6 statement parsers, 2026-11-16
 
-### D-337 Unknown entries described by their first line; text outside tables ignored (accepted)
+### D-337 Unknown entries described by their first line; text outside tables ignored (superseded by D-662)
 
 Inside a statement the parser recognises, an entry of a type it does not know is kept, described by its first text line only (the other lines, which can name people, addresses or IBANs, stay in textLines on the device), with the default of its direction; a hint comes only from a leading label (Retrait, Intérêt, Frais ...) or from the statement's own category line, never from a word inside a merchant name. An entry that starts like a known type but does not match its pattern or its column, any item outside the table's columns, and a rotated or right-to-left item inside a table refuse the statement. Text outside the tables is ignored: page headers and footers, the lines after "Montant dû" on the card bill, and Yuh lines outside a currency table.
 
@@ -8312,6 +8317,24 @@ After Solde final, a line starting “Nous vous prions de vérifier cet extrait�
 Related: R-IMPORT-087, R-IMPORT-088
 
 Source: owner-request: a real April statement refused with an unexpected line on its last page, 2026-11-29
+
+### D-662 A Migros card entry read only in part is kept with a warning (accepted)
+
+Inside a statement the parser recognises, an entry of a type it does not know is kept, described by its first text line only (the other lines, which can name people, addresses or IBANs, stay in textLines on the device), with the default of its direction; a hint comes only from a leading label (Retrait, Intérêt, Frais ...) or from the statement's own category line, never from a word inside a merchant name. A Migros Bank account card entry (Achat, Crédit) readable up to "Carte:" (merchant, purchase date and time) but not after it is kept: its amount is the one of its column, it has no fee or original currency, and the import warns with all its lines (R-IMPORT-534). Any other entry that starts like a known type but does not match its pattern, an entry that is not in its type's column, any item outside the table's columns, and a rotated or right-to-left item inside a table refuse the statement. Text outside the tables is ignored: page headers and footers, the lines after "Montant dû" on the card bill, and Yuh lines outside a currency table.
+
+**Why:** Supersedes D-337, which refused a whole statement for one card entry in a wording the single sample did not have. The amount comes from the table's column and is proven by the running balances and totals (R-IMPORT-088), so only secondary details can be missing, and the member is told which lines to compare.
+
+**Rejected:**
+
+- Refusing the whole statement, with a parser change for every new wording.
+- Keeping the entry without saying so.
+- Refusing a statement with any unknown entry type.
+- Skipping lines the parser does not understand.
+- The whole entry text as description.
+
+Related: R-IMPORT-087, R-IMPORT-088, R-IMPORT-211, R-IMPORT-534, D-337, Q-201, Q-202, Q-203
+
+Source: owner-request: a real November statement refused on a card entry, relax it and name the lines, 2026-12-21
 
 ### D-654 A moved transaction is said once, as a move (accepted)
 

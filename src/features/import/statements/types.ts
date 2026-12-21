@@ -549,7 +549,19 @@ export interface YuhDocument {
 
 export type StatementDocument = MigrosAccountDocument | CardBillDocument | YuhDocument
 
-/** A statement that was recognised, read completely and adds up. */
+/**
+ * An entry that is kept although the end of its text was not recognised. `lines` are all its
+ * lines as printed, for the user to compare with the PDF: like a refusal's line, they may be
+ * shown on the device, and must never be logged, stored or sent anywhere.
+ */
+export interface StatementWarning {
+  code: 'card-entry-partly-read'
+  n: number
+  page: number
+  lines: string[]
+}
+
+/** A statement that was recognised and adds up; `warnings` name the entries read in part. */
 export interface ParsedStatement {
   source: StatementSource
   identity: StatementIdentity
@@ -563,6 +575,8 @@ export interface ParsedStatement {
   entries: StatementEntry[]
   /** Every printed figure that was checked; all passed, or the statement would be refused. */
   controls: StatementControl[]
+  /** In statement order; empty when every entry was read completely. */
+  warnings: StatementWarning[]
 }
 
 /**
