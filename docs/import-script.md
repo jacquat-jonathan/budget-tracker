@@ -40,16 +40,17 @@ refuses the whole file.
 
 The script sends **250 rows a call** (a token call's limit; a member's screens send 500) under
 one batch id. When the database answers `token_busy` (another call of this token is working)
-or `imports_busy` (every slot for token work is taken), nothing was done and nothing counted:
+or `imports_busy` (every slot for token work is taken), nothing was done and nothing counted, and
+`too_many_calls` (HTTP 429, more than about 60 calls a minute from your address) did nothing either:
 the script waits and sends the chunk again, for about three minutes at most. It also sends a
 chunk again after a network failure, `budget_busy` (the budget was locked for more than a
 second) or `call_cancelled` (up to three tries; these count as calls), or a statement timeout
 (once), always under the same batch id and chunk number: the database records it once. It
 prints how many rows were received and which were refused for their own content. To continue a
 batch that stopped half-way, run it again with `--batch-id <id>`. The function refuses a call
-whose rows exceed 2 MB (`invalid_rows`); the request body itself is read before the function
-runs, and what bounds it there is the gateway's limit, not yet verified for the hosted project
-(Q-280).
+whose rows exceed 2 MB (`invalid_rows`);
+a request body above 3 MB is refused before the function runs (`request_too_large`,
+R-SECURITY-346).
 
 The session may:
 - run the script with the token the member put in the environment;
@@ -72,11 +73,12 @@ looked at). Without a valid token it answers `invalid_token`, the same for an un
 expired or revoked token, or one whose creator left the budget, after one index lookup by the
 secret's SHA-256 and before any lock or catch-up. A token is `bti_` and 244 random bits: it
 cannot be guessed. Every table and view answers `42501` to an anonymous visitor
-(C-DBTEST-003). What such a visitor can still do: make PostgREST read and parse a request
-body of whatever size the gateway lets through before the function answers `invalid_token`
-(locally, 200 MB took 4 s and 1.4 GiB of database memory; the hosted gateway's limit is to
-be verified, Q-280), and take connections from the API's pool with many requests at once
-(Q-281); a body that is not JSON, or nested too deep to parse, is answered by PostgREST or
+(C-DBTEST-003). What such a visitor can still do: make about 60 calls a minute
+from one address (then `too_many_calls`, R-SECURITY-347), each with a body of at most 3 MB
+(`request_too_large`, R-SECURITY-346; about 0.1 s of work). A refused call still takes a
+connection from the API's pool for a moment, and the API receives a large body before refusing
+it: calls from very many addresses at once can only be stopped in front of the API (D-673). A
+body that is not JSON, or nested too deep to parse, is answered by PostgREST or
 the parser before the function runs (`PGRST102`, `54001`).
 
 **With a stolen token** (until it is revoked or expires):
@@ -94,8 +96,8 @@ the parser before the function runs (`PGRST102`, `54001`).
   45 000 transactions), so it ends far within the 3 s statement timeout; were it cancelled,
   it answers `call_cancelled` and still counts. Under 40 parallel loops on one token, a member
   of another budget saw a median of 115 to 206 ms (worst 635 ms) instead of 7 to 9 ms: the
-  API's connection pool is shared, and only a limit in front of the API can bound that
-  (Q-281). A day's abuse is bounded, and every row waits "to review" in a batch the member can
+  API's connection pool is shared. That was measured before calls were limited per address
+  (R-SECURITY-347). A day's abuse is bounded, and every row waits "to review" in a batch the member can
   undo whole;
 - it cannot choose a kind, a category or "import anyway" (default choices only), cannot
   confirm a subscription charge (possible matches are skipped), cannot remember choices, and

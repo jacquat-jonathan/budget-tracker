@@ -1426,6 +1426,9 @@ isOneToOne: false
 "categorise_imports":
 { Args: { "p_budget_id": string,"p_category_id": string,"p_expected_revisions": (number)[],"p_transaction_ids": (string)[] }; Returns: number
                            },
+"check_request":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "close_account":
 { Args: { "p_account_id": string,"p_expected_revision": number,"p_from_period_id"?: string }; Returns: string
                            },

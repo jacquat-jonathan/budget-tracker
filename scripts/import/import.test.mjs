@@ -39,6 +39,20 @@ describe('the import script sends a chunk [R-SECURITY-340]', () => {
     expect(calls).toHaveLength(3)
   })
 
+  it('waits and sends again when its address made too many calls [R-SECURITY-347]', async () => {
+    const { fetchImpl: done } = answers({ received: 2, refused: 0, refused_rows: [], error: null })
+    let calls = 0
+    const fetchImpl = async (url, init) => {
+      calls += 1
+      if (calls > 2) return done(url, init)
+      const refusal = JSON.stringify({ code: 'P0001', message: 'too_many_calls' })
+      return { ok: false, status: 429, text: async () => refusal }
+    }
+    const answer = await send('http://x', 'key', { p_chunk: 1 }, { fetchImpl, pause: 0 })
+    expect(answer.result.received).toBe(2)
+    expect(calls).toBe(3)
+  })
+
   it('tries budget_busy again a few times only, then reports it', async () => {
     const { calls, fetchImpl } = answers({
       received: 0,

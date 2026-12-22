@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-657 rules (638 active, 0 planned), 29 conventions, 416 decisions, 58 open questions. 0 rules and conventions are marked **TEST PENDING**.
+659 rules (640 active, 0 planned), 29 conventions, 418 decisions, 55 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -549,6 +549,14 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   _active · enforced by test · F-IMPORT_
   - Related: D-451, R-SECURITY-251
   - Source: owner-request: coordinator brief for the step 6 database fix round 2 (re-review at 747686c), 2026-11-16; code: supabase/migrations/20261119100000_import.sql
+- **R-SECURITY-346** The API refuses a request whose body is above 3 MB (413 request_too_large) before Postgres reads it, whoever sends it; a visitor without a session must state the body's length (411 length_required).
+  _active · enforced by test · F-IMPORT_
+  - Related: D-673, R-IMPORT-250
+  - Source: owner-request: add the limits for Q-280 and Q-281, 2026-12-23; code: supabase/migrations/20261223100000_request_limits.sql
+- **R-SECURITY-347** Without a session, about 60 calls a minute are answered per address; further ones get 429 too_many_calls with Retry-After, refused calls counting too. No address is stored. A signed-in member's calls and reads are not counted.
+  _active · enforced by test · F-IMPORT_
+  - Related: D-673, R-SECURITY-340
+  - Source: owner-request: add the limits for Q-280 and Q-281, 2026-12-23; code: supabase/migrations/20261223100000_request_limits.sql
 
 ### Money
 
@@ -2222,7 +2230,7 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   _active · enforced by test · F-IMPORT_
   - Related: D-118, D-312
   - Source: owner-request: coordinator brief for the step 6 database (import), 2026-11-16; code: supabase/migrations/20261119100000_import.sql
-- **R-IMPORT-250** What is stored of a row that was not imported is bounded: its known keys within their limits, and only the names of unknown keys; a call whose rows exceed 2 MB is refused whole when the function starts; the request body itself is read and parsed before the function runs, bounded only by the gateway (Q-280).
+- **R-IMPORT-250** What is stored of a row that was not imported is bounded: its known keys within their limits, and only the names of unknown keys; a call whose rows exceed 2 MB is refused whole when the function starts; the request body itself is bounded before that (R-SECURITY-346).
   _active · enforced by test · F-IMPORT_
   - Related: D-378
   - Source: owner-request: coordinator review of the step 6 database (import), 2026-11-16; code: supabase/migrations/20261119100000_import.sql
@@ -5955,7 +5963,7 @@ Source: owner-request: coordinator review of the step 6 database (import), 2026-
 
 ### D-378 Refused rows are stored bounded (accepted)
 
-Of a row that was not imported, only its known keys are kept, each within its limit, and only the names of unknown keys; a call whose rows argument exceeds 2 MB is refused whole (invalid_rows) before any row is read; the request body itself is read and parsed before the function runs, so what bounds it there is the gateway (not verified for the hosted project: Q-280).
+Of a row that was not imported, only its known keys are kept, each within its limit, and only the names of unknown keys; a call whose rows argument exceeds 2 MB is refused whole (invalid_rows) before any row is read; the request body itself is read and parsed before the function runs, so what bounds it there is the check before each request (D-673).
 
 **Why:** The step 6 review (F3): a stolen token could otherwise store megabytes of arbitrary JSON per call.
 
@@ -6810,7 +6818,7 @@ Source: owner-request: coordinator brief for the step 6 database fix round 2 (re
 
 ### D-453 Token calls never queue (accepted)
 
-A token call never waits for another token call: another call of the same token doing work answers token_busy at once, and when the two slots for token work (all budgets together) are taken the call answers imports_busy at once; neither does any work or counts, and the script waits and sends again. A working call waits at most a second for its budget's lock (budget_busy, counted) and takes at most 250 rows (a member's call 500); with the merchant key's bounded steps and the duplicate lookup by index its database time stays far within the anon statement timeout (measured worst case about 0.3 s on a 45 000-transaction budget). Were it cancelled all the same, it answers call_cancelled and still counts. A visitor with only the publishable key can still make PostgREST read and parse a request body of any size the gateway lets through (Q-280) and receive invalid_token; every other function is refused.
+A token call never waits for another token call: another call of the same token doing work answers token_busy at once, and when the two slots for token work (all budgets together) are taken the call answers imports_busy at once; neither does any work or counts, and the script waits and sends again. A working call waits at most a second for its budget's lock (budget_busy, counted) and takes at most 250 rows (a member's call 500); with the merchant key's bounded steps and the duplicate lookup by index its database time stays far within the anon statement timeout (measured worst case about 0.3 s on a 45 000-transaction budget). Were it cancelled all the same, it answers call_cancelled and still counts. A visitor with only the publishable key can still call it and receive invalid_token, within the limits of D-673; every other function is refused.
 
 **Why:** A cancelled transaction cannot be counted, and calls of one token waiting on its lock piled up until the API stalled for every budget (re-review M-2).
 
@@ -8617,6 +8625,32 @@ Related: C-CI-001, C-CI-002, D-656
 
 Source: owner-request: project audit, all steps, 2026-12-21; code: e2e/household.spec.ts
 
+### D-673 Request size and anonymous calls are limited by a check before each API request (accepted)
+
+PostgREST runs public.check_request before every request (pgrst.db_pre_request). It refuses bodies above 3 MB, and more than about 60 calls a minute from one address without a session. Calls are counted in 256 unlogged sequences chosen by the address's hash; the address is the one the platform's edge states (cf-connecting-ip), an IPv6 /64 counting as one.
+
+**Why:** The hosted gateway bounds neither (checked on 2026-12-21), and the platform offers no setting for it. A refused import call rolls back, so a count in a table would be lost, and calls would wait for each other's row; a sequence has neither problem. The check costs about 0.004 ms.
+
+**Rejected:**
+
+- A proxy in front of the API: the only full protection (the API still receives a body before refusing it, and a refused call still takes a connection for a moment), but a server to run and trust with every request.
+- The per-address table of Supabase's documentation: it loses the count of failed calls and trusts an address the caller can invent.
+- Limiting signed-in members: they are known, bounded by the budget's own limits, and a busy screen must not be cut off.
+
+Related: D-453, D-378
+
+Source: owner-request: add the limits for Q-280 and Q-281, 2026-12-23; code: supabase/migrations/20261223100000_request_limits.sql
+
+### D-674 The early commit with a short amount string stays (accepted)
+
+The published history is not rewritten.
+
+**Why:** The string is a short amount, not a statement line or a name, and a rewrite would break every clone, tag and pull request reference.
+
+**Rejected:** none recorded.
+
+Source: owner-request: "Q-377: leave it", 2026-12-23
+
 ## Open questions
 
 - **Q-001** (resolved by D-045) May a member add, edit or remove an income that belongs to another member?
@@ -9023,11 +9057,11 @@ Source: owner-request: project audit, all steps, 2026-12-21; code: e2e/household
   - Context: toImportBatch sends an own transfer without description and merchant (R-IMPORT-219: the payee is the holder), so its merchant key is empty and a choice for it cannot be remembered (R-IMPORT-092); on the local stack, importing it by choice stored no import_choices row. Conversely, after a first import of the Migros Bank fixture with no action sent, import_choices held a row for every transfer to a person (import) and for the card-bill payment (skip): the database remembers defaults too, which the contract describes as "a member's choice".
   - Related: R-IMPORT-092, R-IMPORT-219, D-314
   - Source: owner-request: coordinator brief for the step 6 screens (part B, import), 2026-11-16
-- **Q-280** What bounds a request body before import_with_token runs on the hosted project, and is anything needed in front of it?
+- **Q-280** (resolved by D-673) What bounds a request body before import_with_token runs on the hosted project, and is anything needed in front of it?
   - Context: PostgREST reads and parses the whole body before the function runs; locally a 50 MB body with an unknown token was parsed in 1.0 s and 200 MB in 4.1 s, the database growing from 0.33 to 1.77 GiB. The function checks 2 MB only once it runs. To verify at the deployment step: the hosted gateway's body limit; if it is large, a limit in front of the API (docs/deployment.md). Checked on the hosted project on 2026-12-21: bodies of 1, 3 and 10 MB all reached the function (400 invalid_token in 0.5 to 1.9 s), so nothing bounds them at 10 MB. A 50 MB body got no answer within 90 s, so whether a limit exists above 10 MB is unknown. The project answered normally afterwards. Still to decide: whether to put a limit in front of the API.
   - Related: R-IMPORT-250, D-378, D-453
   - Source: owner-request: coordinator brief for the step 6 database fix round 2 (re-review at 747686c), 2026-11-16
-- **Q-281** Should anonymous calls be rate-limited before the database (per address, at the gateway)?
+- **Q-281** (resolved by D-673) Should anonymous calls be rate-limited before the database (per address, at the gateway)?
   - Context: Busy answers cost about 1.5 ms each and count nothing; 40 parallel loops on one token still take connections from the API's pool, and a member of another budget then saw a median of 115 to 206 ms (worst 635 ms) instead of 7 to 9 ms. Only a limit in front of PostgREST can bound that; to check at the deployment step with Q-280. Checked on the hosted project on 2026-12-21: 300 quick calls from one address, 20 at a time, were all answered by the function (400), none with 429: the gateway does not limit calls per address at that rate. Still to decide: accept it, or put a limit in front of the API.
   - Related: D-453, R-SECURITY-340
   - Source: owner-request: coordinator brief for the step 6 database fix round 2 (re-review at 747686c), 2026-11-16
@@ -9146,7 +9180,7 @@ Source: owner-request: project audit, all steps, 2026-12-21; code: e2e/household
 - **Q-376** Should private.period_keyed_tables move to a schema the data dump does not list, so that no dump flag has to be remembered?
   - Context: Found by the independent review, not planned: the table is filled by the migrations, so a plain data dump does not restore (duplicate key). docs/deployment.md documents the dump flag that excludes it (--exclude private.period_keyed_tables); the reviewer would move the table so that nothing has to be remembered. Only matters when a dump is restored into a migrated database.
   - Source: owner-request: handover of the step 7 build session, closed 2026-11-17
-- **Q-377** Should the early commit of this branch that contains a short amount string, which by coincidence also appears in one of the owner's statements, be scrubbed from history?
+- **Q-377** (resolved by D-674) Should the early commit of this branch that contains a short amount string, which by coincidence also appears in one of the owner's statements, be scrubbed from history?
   - Context: The owner was offered it; the default is to leave it (a rewrite of a pushed branch with an open pull request). The string is a short amount, not a statement line or a name.
   - Source: owner-request: handover of the step 7 build session, closed 2026-11-17
 

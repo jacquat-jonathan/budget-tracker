@@ -139,60 +139,55 @@ default the emails are in English only.
 **Check:** the SMTP settings are saved, and the "Confirm signup" and "Reset password"
 templates show your text. Step 13 sends both for real.
 
-### 6. Check the request body limit and the rate limits (Q-280, Q-281)
+### 6. Check the request body limit and the rate limits
 
 The import token's function `import_with_token` can be called with the publishable key alone
-(that is how the import script works, `docs/import-script.md`). The API reads the whole
-request body before the function runs, and the function refuses rows above 2 MB only once it
-runs; locally nothing bounds the body (a 200 MB body was parsed in about 4 s). What the
-import itself needs: a member's screen sends at most 500 rows a call and the script 250, well
-under 2 MB, so **a body limit between 2 and about 10 MB is good**; a much larger one (or none)
-lets anyone holding the publishable key make the database parse very large bodies.
+(that is how the import script works, `docs/import-script.md`), and the platform limits neither
+the size nor the number of such calls (checked on 2026-12-21). The migrations therefore set a check
+that the API runs before every request (`public.check_request`, D-673): a body above 3 MB
+answers 413, and more than about 60 calls a minute from one address without a session answer 429.
 
-Run these from your computer against **your** project (they send nothing to anyone else and
-use an unknown token, so nothing is written):
+Run these from your computer against **your** project after pushing the schema (they send nothing
+to anyone else and use an unknown token, so nothing is written):
 
 ```sh
 export URL=https://<ref>.supabase.co
 export KEY=<publishable key>
 # A body of about N megabytes, with an unknown token.
-body() { node -e "const n=+process.argv[1];process.stdout.write(JSON.stringify({p_token:'bti_none',p_batch_id:'00000000-0000-4000-8000-000000000000',p_chunk:1,p_rows:[{pad:'x'.repeat(n*1024*1024)}]}))" "$1"; }
-for mb in 1 3 10 50; do
+body() { node -e "const n=+process.argv[1];process.stdout.write(JSON.stringify({p_token:'bti_none',p_batch_id:'x',p_chunk:'1',p_rows:[{pad:'x'.repeat(n*1024*1024)}]}))" "$1"; }
+for mb in 1 10; do
   body $mb > /tmp/body.json
   printf '%s MB: ' $mb
   curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$URL/rest/v1/rpc/import_with_token" \
     -H "apikey: $KEY" -H "Content-Type: application/json" --data-binary @/tmp/body.json
 done
-```
-
-- **Good:** 1 and 3 MB answer **400** with the function's own refusal
-  (`{"code":"P0001",...,"message":"invalid_token"}`, as the local stack answers), and 10 or
-  50 MB answer **413** (or the connection is refused) quickly: the gateway bounds the body.
-- **Not good:** 50 MB answers like 1 MB, after a few seconds: nothing bounds the body. Then
-  do not hand out import tokens until a limit is in front of the API (a proxy, or the
-  platform's network restrictions); write the answer into Q-280 in `spec/spec.json`.
-
-Rate limit per address (Q-281): send 300 quick calls with an unknown token and count the
-answers:
-
-```sh
-seq 300 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST \
+# 150 quick calls, each inventing another forwarded address
+seq 150 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST \
   "$URL/rest/v1/rpc/import_with_token" -H "apikey: $KEY" -H "Content-Type: application/json" \
-  -d '{"p_token":"bti_none","p_batch_id":"00000000-0000-4000-8000-000000000000","p_chunk":1,"p_rows":[]}' \
+  -H "X-Forwarded-For: 203.0.113.{}" -d '{"p_token":"bti_none","p_batch_id":"x","p_chunk":"1","p_rows":[]}' \
   | sort | uniq -c
 ```
 
-- **Good:** some answers are **429** (too many requests): the gateway limits per address.
-- **Not good:** all 300 are **400** (the function's own `invalid_token`, as on the local
-  stack): nothing limits calls per address.
-  Many parallel calls then take connections from the API's pool and slow every budget down
-  (locally from 7 to 9 ms to a median of 115 to 206 ms). Decide with Q-281 whether to accept
-  that or to put a limit in front of the API, and write the answer there.
+- **Good:** 1 MB answers **400** (the function's own `invalid_token`), 10 MB answers **413**, and
+  of the 150 calls about 60 (up to 120 when the minute changes on the way) answer **400** and the
+  rest **429**.
+- **1 MB and 10 MB both 400, and no 429:** the check does not run. Run
+  `notify pgrst, 'reload config';` in the SQL editor and try again.
+- **No 429 although 10 MB answers 413:** the platform no longer states the caller's address in
+  `cf-connecting-ip`, so invented addresses escape the count: `private.request_address` needs the
+  header it uses now.
+- **1 MB answers 411:** the platform no longer passes on a request's length; the import script
+  cannot work until `public.check_request` allows that.
 
-**Found on 2026-12-21:** 1, 3 and 10 MB all reached the function, 50 MB got no answer, and all 300
-calls were answered 400: neither limit exists at those sizes. Q-280 and Q-281 hold the decision.
+**If the check itself ever stops the app** (every request refused), switch it off in the SQL
+editor, then look for the cause:
 
-**Check:** you have both answers written down, and Q-280 and Q-281 say what was found.
+```sql
+alter role authenticator reset pgrst.db_pre_request;
+notify pgrst, 'reload config';
+```
+
+**Check:** the answers are the good ones.
 
 ### 7. Infomaniak: site folder, HTTPS and an FTP-only deploy user
 
@@ -668,7 +663,6 @@ the way back for the data.
   `index.html`, the real 404 for missing files under `assets/`, the security headers
   (including the Content-Security-Policy), the caching headers and compression. They were
   checked with stock Apache 2.4 first, and on the live site on 2026-12-21. Step 12 repeats it.
-- The hosted project's request body limit and rate limits (step 6, Q-280, Q-281).
 - Email delivery: whether the confirmation and reset emails arrive, from your sender, and
   are not filtered as spam (step 13).
 - Real bank PDFs in a real browser: the statement readers were tested with synthetic files
