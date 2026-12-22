@@ -8530,13 +8530,14 @@ Source: owner-request: project audit, all steps, 2026-12-21; code: .github/scrip
 
 ### D-667 Backups are encrypted dumps taken by the owner's computer, with one command (accepted)
 
-`npm run db:backup` dumps the hosted `auth`, `public` and `private` data (without the migration-filled private.period_keyed_tables), encrypts it on the way to the file, reads the file back and refuses an incomplete one. The database password and the passphrase come from the environment or the macOS keychain. A launchd job can run it weekly (docs/deployment.md).
+`npm run db:backup` dumps the hosted `auth`, `public` and `private` data (without the migration-filled private.period_keyed_tables), encrypts it on the way to the file, reads the file back and refuses an incomplete one. It connects with the Supabase CLI's own login; the passphrase comes from the environment or the macOS keychain. A launchd job can run it weekly (docs/deployment.md).
 
 **Why:** The dump holds email addresses and password hashes, and the manual steps left it unencrypted on disk until someone encrypted it.
 
 **Rejected:**
 
 - A scheduled GitHub workflow: the database password would be in CI (D-658), and the repository is public.
+- The database password in the keychain: one more secret to keep right, and the CLI's login already gives the access.
 
 Related: D-658
 

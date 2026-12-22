@@ -508,16 +508,20 @@ file back and refuses it when the accounts, budgets, periods and transactions ar
 `private.period_keyed_tables` is left out: the migrations fill it, and restored on top of them it
 collides. The migration history is not in the file; the migrations recreate it.
 
-**Once, before the first backup,** put its two secrets in the macOS keychain (each command asks
-for the value, so it is in no file and no shell history):
+It connects with the CLI's own login (`npx supabase login`, with an account that can write to the
+project's database), so it needs no database password. To see which projects the login reaches:
+`npx supabase projects list`. A 403, or a project missing from that list, means the CLI is signed
+in to another account.
+
+**Once, before the first backup,** put the passphrase that encrypts it in the macOS keychain (the
+command asks for the value, so it is in no file and no shell history):
 
 ```sh
-security add-generic-password -a "$USER" -s budget-tracker-db -w       # the database password
-security add-generic-password -a "$USER" -s budget-tracker-backup -w   # a new, long passphrase
+security add-generic-password -a "$USER" -s budget-tracker-backup -w  # a new, long passphrase
 ```
 
 Keep the passphrase in your password manager too: **without it no backup can be read.** On
-another system, set `SUPABASE_DB_PASSWORD` and `BACKUP_PASSPHRASE` instead.
+another system, set `BACKUP_PASSPHRASE` instead.
 
 **Where to keep it:** the folder is on the same computer. Point it at a synchronised folder
 (kDrive) or copy the files to a second place; they are encrypted. The script deletes nothing:
