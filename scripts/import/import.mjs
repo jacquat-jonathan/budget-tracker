@@ -222,13 +222,14 @@ function readRows(file, options) {
 }
 
 // One call. The function answers a refusal in its error column (the call still counts toward
-// the token's limits); only invalid_token and read_only_call come back as HTTP errors. The busy
+// the token's limits); invalid_token, read_only_call and too_many_calls (more than about 60 calls
+// a minute from this address: nothing was done) come back as HTTP errors. The busy
 // answers (token_busy: another call of this token is working; imports_busy: every slot for token
-// work is taken) did nothing and were not counted: sent again after a growing pause, for about
+// work is taken) and too_many_calls did nothing: sent again after a growing pause, for about
 // three minutes at most. A chunk that failed on the network (up to three tries), on budget_busy
 // or call_cancelled (counted; up to three tries) or on a statement timeout (57014, once more) is
 // sent again under the same batch id and chunk number: the database records it once.
-const BUSY = ['token_busy', 'imports_busy']
+const BUSY = ['token_busy', 'imports_busy', 'too_many_calls']
 const RETRIED = ['budget_busy', 'call_cancelled']
 export async function send(url, key, body, { fetchImpl = fetch, pause = 1000 } = {}) {
   let timeouts = 0
@@ -255,6 +256,12 @@ export async function send(url, key, body, { fetchImpl = fetch, pause = 1000 } =
     } catch {
       return { error: `HTTP ${response.status}` }
     }
+    const result = Array.isArray(json) ? json[0] : json
+    if (BUSY.includes(response.ok ? result?.error : result?.message) && busy < 40) {
+      busy += 1
+      await new Promise((resolve) => setTimeout(resolve, pause * Math.min(busy, 5)))
+      continue
+    }
     if (!response.ok) {
       if (json?.code === '57014' && timeouts === 0) {
         timeouts += 1
@@ -262,12 +269,6 @@ export async function send(url, key, body, { fetchImpl = fetch, pause = 1000 } =
         continue
       }
       return { error: json?.message ?? `HTTP ${response.status}`, detail: json?.details }
-    }
-    const result = Array.isArray(json) ? json[0] : json
-    if (BUSY.includes(result?.error) && busy < 40) {
-      busy += 1
-      await new Promise((resolve) => setTimeout(resolve, pause * Math.min(busy, 5)))
-      continue
     }
     if (RETRIED.includes(result?.error) && retried < 2) {
       retried += 1
