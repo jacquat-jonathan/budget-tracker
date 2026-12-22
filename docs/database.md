@@ -1402,7 +1402,8 @@ same statement still finds. Errors:
 - `my_budgets.to_review`: how many transactions are to review. `list_transactions(...,
   p_to_review_only => true)` lists them (newest first, paged as usual); `p_import_batch_id`
   lists one batch's.
-- The review state changes **only** through `confirm_import` / `confirm_imports`: editing,
+- The review state changes **only** through `confirm_import`, `confirm_imports` and
+  `categorise_imports`: editing,
   linking or unlinking a transaction to review leaves it to review.
 - **`confirm_import(p_transaction_id, p_expected_revision) -> transaction_list[]`** to_review
   becomes confirmed; nothing else changes, so a frozen transaction (a payment of an ended debt)
@@ -1411,6 +1412,13 @@ same statement still finds. Errors:
 - **`confirm_imports(p_budget_id, p_batch_id = null) -> {confirmed, left_to_categorise}`**
   every transaction to review (of the batch) not in "to categorise". Errors:
   `budget_not_found`, `import_batch_not_found`, `catching_up`.
+- **`categorise_imports(p_budget_id, p_category_id, p_transaction_ids[], p_expected_revisions[])
+  -> integer`** (R-IMPORT-536, D-668) gives 1 to 500 transactions to review one category and
+  confirms them, all or nothing, and answers how many. Each row goes through
+  `update_transaction` (its other fields as they are) and `confirm_import`, with their rules and
+  errors; the first refusal undoes the call and names its row in the error's detail,
+  `{"transaction_id": "..."}`. Also: `budget_not_found`, `invalid_rows` (no row, more than 500,
+  or not one revision per row), `catching_up`.
 - **`undo_import_batch(p_batch_id) -> {deleted, kept_confirmed, kept_linked, charges_confirmed}`**
   (R-IMPORT-206, R-IMPORT-260, D-379): deletes the batch's transactions still to review that
   are linked to nothing. It keeps, and counts: the confirmed ones (`kept_confirmed`), those
@@ -2185,6 +2193,13 @@ transfer and occurrence; a checklist at most 1000 rows (the last one `'more'` be
 **In an ended budget**: reads, the checklist and marks of its periods, and the writes with
 `p_from_period_id` (corrections) work; the writes from the current period answer
 `budget_ended`. No occurrence and no transaction after the last period.
+
+### Error reports
+
+**`report_client_error(p_release, p_page, p_name, p_message, p_stack) -> boolean`** Any signed-in
+user (R-APP-542, D-671). Keeps an unexpected error of the app in `private.client_errors`, each
+field cut to its bound, and answers `false` when the user already sent 20 in the last 24 hours.
+No API call reads the reports; those older than 90 days are deleted by the next report.
 
 ## Concurrent edits
 

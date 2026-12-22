@@ -16,7 +16,7 @@ commands target the local stack unless you pass `--remote`.
 
 ## Prerequisites
 
-- Node 22 and `npm install` done.
+- Node 24 (`.nvmrc`) and `npm install` done.
 - Docker Desktop (macOS, Windows) or Docker Engine (Linux), running. The first start pulls
   about 2 GB of images.
 - Free ports 54321 to 54324.

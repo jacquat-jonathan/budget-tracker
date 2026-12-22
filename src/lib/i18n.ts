@@ -1,20 +1,13 @@
-import i18n from 'i18next'
+import i18n, { type BackendModule } from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
 import { formatCount } from '@/lib/money'
-import { en } from '@/locales/en/translation'
-import { fr } from '@/locales/fr/translation'
+import { readLanguage, SUPPORTED_LANGUAGES, type Language } from '@/locales/load'
 
-export const SUPPORTED_LANGUAGES = ['en', 'fr'] as const
-export type Language = (typeof SUPPORTED_LANGUAGES)[number]
+export { SUPPORTED_LANGUAGES, type Language }
 
 export const LANGUAGE_STORAGE_KEY = 'budget-tracker-language'
-
-export const resources = {
-  en: { translation: en },
-  fr: { translation: fr },
-} as const
 
 export function isLanguage(value: string | undefined): value is Language {
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(value ?? '')
@@ -49,13 +42,31 @@ const countFormatter = {
   },
 }
 
-void i18n
+/** Loads a language when i18next first needs it: at the start, and before a switch to it. */
+const languageLoader: BackendModule = {
+  type: 'backend',
+  init() {},
+  read(language, _namespace, callback) {
+    if (!isLanguage(language)) {
+      callback(null, {})
+      return
+    }
+    readLanguage(language).then(
+      (strings) => callback(null, strings),
+      (error: unknown) => callback(error instanceof Error ? error : String(error), false),
+    )
+  },
+}
+
+const initialised = i18n
+  .use(languageLoader)
   .use(countFormatter)
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources,
-    fallbackLng: 'en',
+    // Only a browser in another language needs the fallback: French never downloads English.
+    // Both have every key (C-I18N-001).
+    fallbackLng: (code: string | undefined) => (isLanguage(code?.split('-')[0]) ? [] : ['en']),
     supportedLngs: SUPPORTED_LANGUAGES,
     nonExplicitSupportedLngs: true,
     load: 'languageOnly',
@@ -68,6 +79,22 @@ void i18n
     },
     returnNull: false,
   })
+
+/** Resolves when the first language can be shown; rejects when it could not be downloaded. */
+export const i18nReady: Promise<void> = initialised.then(() => {
+  if (!i18n.hasResourceBundle(currentLanguage(), 'translation')) {
+    throw new Error(`The strings of "${currentLanguage()}" could not be loaded.`)
+  }
+})
+
+/**
+ * Switches the language once its strings are here. When they cannot be downloaded it rejects
+ * and the language stays as it was: i18next alone would switch and show bare keys.
+ */
+export async function switchLanguage(language: Language): Promise<void> {
+  await readLanguage(language)
+  await i18n.changeLanguage(language)
+}
 
 function syncDocumentLanguage(): void {
   document.documentElement.lang = currentLanguage()

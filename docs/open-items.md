@@ -12,8 +12,6 @@ All as open questions, none blocks anything:
   `Q-374` (a done mark when an income's end is corrected to an earlier period), `Q-375` (a
   transaction dated before its transfer was made, after a period start moved back).
 - Reopen: `Q-365` (the database's default end when no date is given).
-- Import: `Q-366` (one call to categorise many imported rows; the review makes two requests
-  per row).
 - Account and budget: `Q-367` (change email), `Q-368` (delete account), `Q-369` (hand a
   budget over), `Q-370` (roles beyond owner and member), `Q-371` (ask the current password
   when changing it).
@@ -25,43 +23,26 @@ All as open questions, none blocks anything:
 - The older questions in `docs/spec.md`, in particular the statement-format ones (`Q-200` to
   `Q-216`) and `Q-280`, `Q-281`.
 
-## Tests that would not catch a deliberate break
-
-Found by the independent review of planned transfers; the code is right, the tests are loose.
-Breaks that no test notices today:
-
-- manual transfers recorded by the catch-up;
-- the next due date limited to the current period, or using the latest terms for the first
-  version;
-- a carry-over matched by due date, or only in the first period;
-- an income name on period rows;
-- "due today" treated as upcoming;
-- the period number filter, or the number not passed to the row lock;
-- "today" treated as next month at creation;
-- the income preview starting from the current period;
-- the money flow's planned and set-aside figures taken from listed rows, extra income as
-  zero, spent a day short.
-
 ## Never verified
 
-- A hosted Supabase project, Infomaniak's Apache, real email.
+- Real email: that the confirmation and reset messages arrive, from the right sender.
+- Restoring a backup into a hosted project (`docs/deployment.md`, "Backups").
 - Browsers other than Chromium, real phones (only a 390 px emulation), screen readers (an
   axe scan found nothing on 13 pages, light and dark; that is not a screen reader).
 - Real bank PDFs in a real browser. The statement readers ran on text extracted from real
   statements and on the anonymised fixtures in `test-fixtures/`, never on the bank's newest
-  PDF in a browser (the browser check used text-item JSON fixtures).
+  PDF in a browser. The browser tests import one anonymised fixture as a real PDF (`docs/ci.md`).
 - A schedule whose dates move within one kind of transfer (a fixed day to another day): the
   edit form's note about dropped to-dos does not cover it, and the preview counts only
   transactions and marks (`R-ACCOUNT-562`).
 
-## At deployment
+## Deployed
 
-Follow `docs/deployment.md`. What can only be known there is listed under "What can only be
-known once it is deployed" and "Statements not verified": the hosted request body and rate
-limits (`Q-280`, `Q-281`, step 6), "Confirm email" on (step 4), mail delivery (step 13),
-Infomaniak's Apache honouring `public/.htaccess` (step 12), the Content-Security-Policy
-narrowed to the project and checked (step 9). Until the first deployment migrations are
-corrected in place (`D-450`); after it every schema change is a new migration.
+The app is live since v0.1.0 (2026-11-23): every schema change is a new migration, checked by
+`npm run db:check-migrations` (`D-450`, `D-665`). Checked on the live site on 2026-12-21: the
+https redirect, deep links, a real 404 for a missing asset, the security and caching headers,
+compression, and "Confirm email" on in the hosted project. The hosted API bounds neither a 10 MB
+body nor 300 quick calls from one address; what to do about it is open (`Q-280`, `Q-281`).
 
 ## Working in this repository
 
@@ -74,5 +55,3 @@ Also in `CLAUDE.md`. Kept here:
   browser and the file never leaves the device.
 - Push only to the branch the session names unless the owner says otherwise; a pull request
   stays unmerged until the owner says so.
-- `CI passed` must be set by the owner as the required status check on `main` (repository
-  settings; see `docs/ci.md`). Until then a red pull request can still be merged.

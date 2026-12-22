@@ -674,6 +674,33 @@ export function createMockDb(tables: Partial<MockTables> = {}): MockDb {
       Object.assign(row, { review_state: 'confirmed', revision: row.revision + 1 })
       return [{ ...row }]
     }),
+    // All or nothing: every row is checked before any is changed.
+    categorise_imports: handler((args) => {
+      const ids = args.p_transaction_ids as string[]
+      const revisions = args.p_expected_revisions as number[]
+      const category = db.tables.category_overview.find((item) => item.id === args.p_category_id)
+      const rows = ids.map((id, index) => {
+        const refuse = (code: string) => rpcError(code, 'P0001', { transaction_id: id })
+        const row = db.tables.transaction_list.find((item) => item.id === id)
+        if (!row) return refuse('transaction_not_found')
+        if (row.review_state !== 'to_review') return refuse('not_to_review')
+        if (row.revision !== revisions[index]) return refuse('record_changed')
+        if (!category) return refuse('category_not_found')
+        if (category.is_to_categorise) return refuse('category_to_categorise')
+        return row
+      })
+      for (const row of rows) {
+        Object.assign(row, {
+          category_id: category?.id,
+          category_name: category?.name,
+          in_to_categorise: false,
+          review_state: 'confirmed',
+          revision: row.revision + 2,
+        })
+      }
+      return rows.length
+    }),
+    report_client_error: handler(() => true),
     confirm_imports: handler((args) => {
       let confirmed = 0
       let left = 0

@@ -7,7 +7,10 @@ import { ThemeProvider } from '@/components/theme/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { AuthProvider } from '@/features/auth/auth-provider'
 import { routerBasename } from '@/lib/base-path'
+import { reportUncaughtErrors } from '@/lib/error-report'
 import { createQueryClient } from '@/lib/query-client'
+
+reportUncaughtErrors()
 
 const router = createBrowserRouter(routes, { basename: routerBasename })
 

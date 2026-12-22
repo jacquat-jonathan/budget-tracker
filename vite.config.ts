@@ -47,8 +47,22 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
       // Local agent worktrees (.claude/worktrees, git-ignored) hold copies of the tests.
-      exclude: [...configDefaults.exclude, '.claude/**'],
+      // e2e/ holds the browser tests, run by Playwright (`npm run test:e2e`).
+      exclude: [...configDefaults.exclude, '.claude/**', 'e2e/**'],
       css: false,
+      // `npm run test:coverage`: a measure to find gaps with, no threshold.
+      coverage: {
+        provider: 'v8',
+        reporter: ['text-summary', 'json-summary', 'html'],
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: [
+          'src/**/*.test.{ts,tsx}',
+          'src/test/**',
+          'src/components/ui/**',
+          'src/locales/**',
+          'src/lib/database.types.ts',
+        ],
+      },
       env: {
         // A non-UTC zone with summer time, so date tests catch time-zone shifts.
         TZ: 'Europe/Zurich',

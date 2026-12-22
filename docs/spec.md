@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-652 rules (633 active, 0 planned), 28 conventions, 406 decisions, 59 open questions. 0 rules and conventions are marked **TEST PENDING**.
+657 rules (638 active, 0 planned), 29 conventions, 416 decisions, 58 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -343,6 +343,16 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   _active · enforced by test · F-SHELL_
   - Related: R-APP-001, R-APP-538
   - Source: owner-request: browser re-check of the screens (axe-core scan), 2026-11-17; code: src/components/layout/app-sidebar.tsx
+- **R-APP-541** When a page's code cannot be downloaded because another release is live, the app reloads itself, once per release, instead of asking the user to check the connection.
+  _active · enforced by test · F-SHELL_
+  - Why: A deploy replaces the files an open tab still refers to.
+  - Related: R-APP-532, D-670
+  - Source: owner-request: project audit, all steps, 2026-12-21; code: src/components/page-load-boundary.tsx
+- **R-APP-542** An unexpected error in the deployed app is reported to the household's own database: the release, the page without ids or parameters, the error's type, its message without digits and quoted text, and code locations. Never an amount, a name or an address. Only a signed-in member can report, 20 a day at most; nobody can read the reports through the app; they are deleted after 90 days.
+  _active · enforced by test · F-SHELL_
+  - Why: An error page was only written to the visitor's own console.
+  - Related: D-671
+  - Source: owner-request: project audit, all steps, 2026-12-21; code: src/lib/error-report.ts
 
 ### Accounts and sign-in
 
@@ -569,6 +579,10 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
 - **R-I18N-002** The UI language the user chooses is remembered in the browser and set as the page language.
   _active · enforced by test · F-SHELL_
   - Source: code: src/lib/i18n.ts
+- **R-I18N-003** Only the language shown is downloaded (and English when the browser's language is neither English nor French). A switch of language happens once the other one is downloaded; when it cannot be, the language stays and a message says so.
+  _active · enforced by test · F-SHELL_
+  - Related: D-669, R-I18N-002
+  - Source: owner-request: project audit, all steps, 2026-12-21; code: src/locales/load.ts
 
 ### Budgets
 
@@ -2057,10 +2071,10 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   - Why: No test can prove that a file is never sent; review the import code for any upload of the file or its text.
   - Related: D-127
   - Source: owner-request: coordinator decisions on the sample statements for the import, 2026-11-16
-- **R-IMPORT-087** Every entry of a statement's transaction table becomes exactly one candidate transaction; opening and closing balances, carried-forward lines, subtotals and totals, the previous bill total, the payment received on a card bill and card headings never do.
+- **R-IMPORT-087** Every entry of a statement's transaction table becomes exactly one candidate transaction, except a payment to several payees, which becomes one per payee (R-IMPORT-535); opening and closing balances, carried-forward lines, subtotals and totals, the previous bill total, the payment received on a card bill and card headings never do.
   _active · enforced by test · F-IMPORT_
-  - Related: R-IMPORT-084
-  - Source: owner-request: coordinator decisions on the sample statements for the import, 2026-11-16; docs/import-sources.md: What is not a transaction
+  - Related: R-IMPORT-084, R-IMPORT-535
+  - Source: owner-request: coordinator decisions on the sample statements for the import, 2026-11-16; docs/import-sources.md: What is not a transaction; owner-request: a real November statement imported a payment to several payees as one expense, 2026-12-21
 - **R-IMPORT-088** A parsed statement must add up to what it prints (column totals, running balances, card and bill totals); otherwise the import is refused with an explanation, and nothing is imported.
   _active · enforced by test · F-IMPORT_
   - Why: A parser that misses or misreads a line on a layout it does not know would otherwise import wrong amounts silently.
@@ -2404,9 +2418,9 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   _active · enforced by test · F-IMPORT_
   - Related: R-IMPORT-422
   - Source: owner-request: coordinator brief for the money flow screens round (income to spending, the transfer filter, the import contract), 2026-11-17
-- **R-IMPORT-530** In the review, a transaction to review that can take a category (an expense or a refund linked to nothing and not frozen) has a category picker on the row itself: one choice saves the category (update_transaction with every other field as it is) and confirms the row (confirm_import with the revision that answered). Several such rows can be selected and given one category: the rows are sent one after another with the same two calls, with a visible count ("Saving 3 of 12…"); the first refusal stops the run, and the screen says how many were saved and confirmed, at which row it stopped and why (also when only the confirmation was refused), and lists the rows not saved, which stay selected.
+- **R-IMPORT-530** In the review, a transaction to review that can take a category (an expense or a refund linked to nothing and not frozen) has a category picker on the row itself: one choice saves the category (update_transaction with every other field as it is) and confirms the row (confirm_import with the revision that answered). Several such rows can be selected and given one category at once (R-IMPORT-536).
   _active · enforced by test · F-IMPORT_
-  - Related: R-IMPORT-209, R-IMPORT-081, D-633
+  - Related: R-IMPORT-209, R-IMPORT-081, D-633, R-IMPORT-536
   - Source: owner-request: coordinator brief for the final fix round after the household walk-through, 2026-11-17; code: src/features/import/components/review-categorise.tsx
 - **R-IMPORT-531** Undoing an import is confirmed by a toast with what the database did (deleted, kept as confirmed, kept as linked, charges that stay confirmed), as well as in place.
   _active · enforced by test · F-IMPORT_
@@ -2424,6 +2438,16 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   - Why: The amount is proven by the statement's totals, but a fee, a card or a foreign currency may be missing: only the member can compare with the PDF.
   - Related: R-IMPORT-211, R-IMPORT-320, D-662
   - Source: owner-request: inform the user that something went wrong and on which lines, 2026-12-21
+- **R-IMPORT-535** On the Migros Bank account statement, a payment or standing order that prints an amount beside each payee becomes one candidate transaction per payee, with the payee's own amount, name and reference, each flagged on its own (card bill, own transfer); amounts that do not add up to the payment refuse the statement.
+  _active · enforced by test · F-IMPORT_
+  - Why: One expense for the whole group hides who was paid, and a group that starts with the card bill would be skipped with all its other payments.
+  - Related: R-IMPORT-087, R-IMPORT-088, R-IMPORT-212, D-663
+  - Source: owner-request: a real November statement imported a payment to several payees as one expense, 2026-12-21
+- **R-IMPORT-536** One category given to several transactions to review saves and confirms all of them or none, in one call of at most 500 rows, under the same rules as one row alone. A refusal names the row and the reason, says that none was saved and keeps the selection; when no answer arrives, the screen says they may have been saved.
+  _active · enforced by test · F-IMPORT_
+  - Why: Two requests per row took 150 requests for 75 rows, and a connection lost half-way left a part done.
+  - Related: R-IMPORT-530, R-IMPORT-209, D-668
+  - Source: owner-request: project audit, all steps, 2026-12-21; code: supabase/migrations/20261222100000_categorise_imports.sql
 
 ### Accounts and planned transfers (money flow)
 
@@ -2991,6 +3015,12 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   - Why: `main` is what is live: every push to it deploys (D-657). Work waits on `dev` until it is released, and the release pull request lists it. A squash or rebase merge of `dev` into `main` would leave the two branches with different histories, so `dev` would look unreleased forever.
   - Related: D-660, D-657, C-CI-001
   - Source: owner-request: dev branch, release pull request and a version tag on every deploy, 2026-11-23
+- **C-CI-005** A released migration is never changed, renamed or deleted, and a new one sorts after every released one. Released means present in the highest `vX.Y.Z` tag.
+  _active · enforced by lint_
+  - Why: The hosted database has already run the released files: an edit would never reach it, and the repository would no longer describe it.
+  - Checked by: npm script `db:check-migrations`; CI step `npm run db:check-migrations` (.github/workflows/ci.yml, job checks)
+  - Related: C-CI-001
+  - Source: owner-request: project audit, all steps, 2026-12-21
 
 ## Decisions
 
@@ -6722,7 +6752,7 @@ Pickers (transaction, subscription, debt, rule) drop the categories flagged is_t
 
 Source: owner-request: coordinator brief for the step 6 screens (part B, import), 2026-11-16
 
-### D-448 Page strings load with the pages (accepted)
+### D-448 Page strings load with the pages (superseded by D-669)
 
 The strings of the import (step 6), the comparison (step 5) and the subscriptions, debts, charges and corrections (step 4) are three chunks (src/locales/groups), loaded with the budget pages by their lazy routes, which wait for them before rendering, so no key shows while they load. The first load keeps the shell, the sign-in pages, the errors and the catch-up screen. Their keys stay typed from the English files. The tests load every group up front.
 
@@ -8336,6 +8366,20 @@ Related: R-IMPORT-087, R-IMPORT-088, R-IMPORT-211, R-IMPORT-534, D-337, Q-201, Q
 
 Source: owner-request: a real November statement refused on a card entry, relax it and name the lines, 2026-12-21
 
+### D-663 A Migros payment to several payees is split by the amounts printed beside them (accepted)
+
+Under a Paiement or Ordre permanent, an amount that ends at the right edge of the text column starts a payee: its name is the rest of that line, and the lines down to the next such amount are its address and reference. Each payee is an entry of its own, dated as the payment; the balance printed after the payment belongs to the last one. The amounts must add up to the payment, and a line before the first amount refuses the statement.
+
+**Why:** The sample had no such payment. The real November statement has two: one was imported as a single expense named after the first payee and its amount, the other began with Viseca and was proposed as a card bill to skip, insurance premiums included.
+
+**Rejected:**
+
+- Keeping one entry and letting the member split it by hand: the statement has every amount, and the card-bill flag would still cover the whole group.
+
+Related: R-IMPORT-087, R-IMPORT-088, R-IMPORT-212, R-IMPORT-535
+
+Source: owner-request: a real November statement imported a payment to several payees as one expense, 2026-12-21
+
 ### D-654 A moved transaction is said once, as a move (accepted)
 
 Where a preview counts removed, created and moved transfer transactions (the create and edit previews, a moved start, an income's new terms or a new main income, an early or expected salary): when removed and created both equal moved, only “It moves N transactions … to their new due dates” is said; otherwise the removed and created sentences are said and then “Of these, N are transactions moved to their new due dates: each counts once as removed and once as recorded.” The page compares the counts only; it never subtracts moved from removed.
@@ -8441,6 +8485,137 @@ Feature pull requests merge into a long-lived `dev` branch (C-CI-004). On every 
 Related: D-657, C-CI-004, C-CI-001
 
 Source: owner-request: dev branch, release pull request and a version tag on every deploy, 2026-11-23; code: .github/workflows/release-pr.yml; code: .github/workflows/deploy.yml
+
+### D-664 One Node version, in .nvmrc (accepted)
+
+The Node version is written once, in `.nvmrc` (24). Every workflow reads it (`node-version-file`), and `package.json` accepts 22 or newer (`engines`).
+
+**Why:** CI ran on Node 22 while development used 24: a test run that failed on 24 (pdf.js text arriving after its stream was cancelled) stayed green in CI.
+
+**Rejected:**
+
+- Keeping the number in each workflow: five places that drift from the version used locally.
+
+Related: D-656
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: .nvmrc
+
+### D-665 The first deployment has happened: the freeze of D-450 is in force, and checked (accepted)
+
+The app has been live since v0.1.0 (2026-11-23). Every migration present in a release is frozen and every database change is a new file; `npm run db:check-migrations` compares the folder with the highest version tag in CI (C-CI-005). The chain up to v0.1.0 still only works as a whole, applied in one push.
+
+**Why:** D-450 allowed in-place corrections until the first deployment and froze the files from then on. Only the written rule guarded it.
+
+**Rejected:**
+
+- Comparing with `main`: a merge into it is not yet a release, and a failed deploy would freeze files that never reached the database.
+
+Related: D-450, D-658, C-CI-005
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: scripts/db/check-migrations.mjs
+
+### D-666 The deploy narrows the Content-Security-Policy to the one Supabase project (accepted)
+
+`public/.htaccess` keeps `*.supabase.co` in connect-src. After the build, the Deploy workflow replaces it in `dist/.htaccess` with the https and wss origins of `VITE_SUPABASE_URL`, then checks the policy that ships.
+
+**Why:** With the wildcard, a script running in the page could send budget data to any Supabase project. The address is already configured in one place, the repository variable.
+
+**Rejected:**
+
+- Writing the project's address in `public/.htaccess`: a second place to change when the project moves, and the checks of pull requests use a placeholder project.
+
+Related: C-CSP-001, D-657
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: .github/scripts/narrow-csp.mjs
+
+### D-667 Backups are encrypted dumps taken by the owner's computer, with one command (accepted)
+
+`npm run db:backup` dumps the hosted `auth`, `public` and `private` data (without the migration-filled private.period_keyed_tables), encrypts it on the way to the file, reads the file back and refuses an incomplete one. It connects with the Supabase CLI's own login; the passphrase comes from the environment or the macOS keychain. A launchd job can run it weekly (docs/deployment.md).
+
+**Why:** The dump holds email addresses and password hashes, and the manual steps left it unencrypted on disk until someone encrypted it.
+
+**Rejected:**
+
+- A scheduled GitHub workflow: the database password would be in CI (D-658), and the repository is public.
+- The database password in the keychain: one more secret to keep right, and the CLI's login already gives the access.
+
+Related: D-658
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: scripts/db/backup.sh
+
+### D-668 Categorising several imports is one call, all or nothing (accepted)
+
+`categorise_imports` runs update_transaction and confirm_import for each row inside one transaction. The first refusal undoes everything and its error detail names the row.
+
+**Why:** Answers Q-366. All or nothing leaves nothing half-done to explain, and reusing the two calls keeps one implementation of their rules.
+
+**Rejected:**
+
+- An answer per row (saved or refused): the member would again have to work out what is left.
+- One set-based update: faster, but it would repeat the category, link and frozen-debt rules.
+
+Related: R-IMPORT-536, D-633
+
+Source: owner-request: project audit, all steps, 2026-12-21
+
+### D-669 Strings load one language at a time, and with their pages (supersedes D-448) (accepted)
+
+As in D-448, the strings of the import, the comparison, step 4 and step 7 are chunks of their own, which the budget pages wait for. Each chunk now holds one language, and so do the core strings: i18next loads a language when it first needs it (src/locales/load.ts). Keys stay typed from the English files.
+
+**Why:** Every visit downloaded English and French. D-448 rejected this because a switch then waits for a download: a switch is rare, the wait is short, and the language changes only once its strings are there.
+
+**Rejected:**
+
+- Keeping both languages in every chunk (D-448): each visit pays for a language it does not show.
+
+Related: D-448, R-I18N-003
+
+Source: owner-request: project audit, all steps, 2026-12-21
+
+### D-670 A deploy keeps the files of the release it replaces (accepted)
+
+`/version.json` lists the assets a release made. The next deploy copies the live release's assets into its own upload, so they are deleted one release later. A tab that still misses a file reloads when `/version.json` names another commit (R-APP-541).
+
+**Why:** The deploy deleted the old assets at once: a tab opened before it failed on the next page it visited.
+
+**Rejected:**
+
+- Never deleting assets: the folder grows with every release.
+- A service worker that offers the update: much more machinery for a household app.
+
+Related: D-657, R-APP-541
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: .github/scripts/keep-live-assets.mjs
+
+### D-671 Error reports go to the app's own database, redacted in the browser (accepted)
+
+The error page and uncaught errors call `report_client_error`, which writes `private.client_errors`. The owner reads it in the Supabase dashboard (docs/deployment.md).
+
+**Why:** No other party receives anything about the household, and there is no account, key or Content-Security-Policy exception to manage.
+
+**Rejected:**
+
+- Sentry or a similar service: a third party in a budget app, for two people's errors.
+- Accepting reports from signed-out visitors: anyone could fill the table.
+
+Related: R-APP-542, D-006
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: supabase/migrations/20261222110000_client_errors.sql
+
+### D-672 A few browser tests of the production build run on every pull request (accepted)
+
+Playwright runs three kinds of test in Chromium against the local Supabase stack: the household's main journey, a PDF import, and an axe scan of every page, light and dark. The build is served with the shipped Content-Security-Policy, and any console error fails the test.
+
+**Why:** The unit tests mock the database and run in jsdom, so nothing proved that the screens, the policy, the PDF reader and the real functions work together.
+
+**Rejected:**
+
+- Covering every screen in the browser: slower and more fragile than the unit tests that already do.
+- Running them only after the merge: a broken sign-in or import would reach dev.
+
+Related: C-CI-001, C-CI-002, D-656
+
+Source: owner-request: project audit, all steps, 2026-12-21; code: e2e/household.spec.ts
 
 ## Open questions
 
@@ -8849,11 +9024,11 @@ Source: owner-request: dev branch, release pull request and a version tag on eve
   - Related: R-IMPORT-092, R-IMPORT-219, D-314
   - Source: owner-request: coordinator brief for the step 6 screens (part B, import), 2026-11-16
 - **Q-280** What bounds a request body before import_with_token runs on the hosted project, and is anything needed in front of it?
-  - Context: PostgREST reads and parses the whole body before the function runs; locally a 50 MB body with an unknown token was parsed in 1.0 s and 200 MB in 4.1 s, the database growing from 0.33 to 1.77 GiB. The function checks 2 MB only once it runs. To verify at the deployment step: the hosted gateway's body limit; if it is large, a limit in front of the API (docs/deployment.md).
+  - Context: PostgREST reads and parses the whole body before the function runs; locally a 50 MB body with an unknown token was parsed in 1.0 s and 200 MB in 4.1 s, the database growing from 0.33 to 1.77 GiB. The function checks 2 MB only once it runs. To verify at the deployment step: the hosted gateway's body limit; if it is large, a limit in front of the API (docs/deployment.md). Checked on the hosted project on 2026-12-21: bodies of 1, 3 and 10 MB all reached the function (400 invalid_token in 0.5 to 1.9 s), so nothing bounds them at 10 MB. A 50 MB body got no answer within 90 s, so whether a limit exists above 10 MB is unknown. The project answered normally afterwards. Still to decide: whether to put a limit in front of the API.
   - Related: R-IMPORT-250, D-378, D-453
   - Source: owner-request: coordinator brief for the step 6 database fix round 2 (re-review at 747686c), 2026-11-16
 - **Q-281** Should anonymous calls be rate-limited before the database (per address, at the gateway)?
-  - Context: Busy answers cost about 1.5 ms each and count nothing; 40 parallel loops on one token still take connections from the API's pool, and a member of another budget then saw a median of 115 to 206 ms (worst 635 ms) instead of 7 to 9 ms. Only a limit in front of PostgREST can bound that; to check at the deployment step with Q-280.
+  - Context: Busy answers cost about 1.5 ms each and count nothing; 40 parallel loops on one token still take connections from the API's pool, and a member of another budget then saw a median of 115 to 206 ms (worst 635 ms) instead of 7 to 9 ms. Only a limit in front of PostgREST can bound that; to check at the deployment step with Q-280. Checked on the hosted project on 2026-12-21: 300 quick calls from one address, 20 at a time, were all answered by the function (400), none with 429: the gateway does not limit calls per address at that rate. Still to decide: accept it, or put a limit in front of the API.
   - Related: D-453, R-SECURITY-340
   - Source: owner-request: coordinator brief for the step 6 database fix round 2 (re-review at 747686c), 2026-11-16
 - **Q-282** (resolved by D-467) When a period start moves onto or before a debt's opening and back again, how should the debt's interest come back, and should the later entries follow the history?
@@ -8912,7 +9087,7 @@ Source: owner-request: dev branch, release pull request and a version tag on eve
   - Context: Household walk-through: today 26.01.2027, pay day 25 (nearest), period 4 started 25.01; reopen without a date merged it into period 3, which then ran from 28.12.2026 to 24.02.2027 with "Next pay day 25.02.2027". The contract says the reopened period ends "at its projection when omitted". The screen no longer omits the date (D-632, R-PERIOD-530), so only other clients (or a later screen) meet this; the database side decides whether the default should change or the parameter become required.
   - Related: D-632, R-PERIOD-530, D-082
   - Source: owner-request: coordinator brief for the final fix round after the household walk-through, 2026-11-17
-- **Q-366** Should the database offer one call that gives a category to several imported transactions to review and confirms them (for example categorise_imports(p_budget_id, p_category_id, p_transactions: {id, expected_revision}[]) -> {confirmed, refused[]}), all or nothing or per row?
+- **Q-366** (resolved by D-668) Should the database offer one call that gives a category to several imported transactions to review and confirms them (for example categorise_imports(p_budget_id, p_category_id, p_transactions: {id, expected_revision}[]) -> {confirmed, refused[]}), all or nothing or per row?
   - Context: The review's bulk category (R-IMPORT-530) makes two calls per row, one row after another: 75 rows are 150 requests, each taking the budget lock and catching up, and a session that ends half-way leaves a part done (said truthfully on the screen). One call would be faster, atomic or per-row by choice, and could check every row's date against the category once.
   - Related: R-IMPORT-530, D-633, R-IMPORT-209
   - Source: owner-request: coordinator brief for the final fix round after the household walk-through, 2026-11-17

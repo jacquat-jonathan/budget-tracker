@@ -23,7 +23,11 @@ import type { Transaction } from '@/features/transactions/transaction-queries'
 import {
   canCategoriseInReview,
   categoriseAndConfirm,
+  categoriseImports,
+  isLostAnswer,
+  MAX_ROWS_PER_CALL,
   NotConfirmed,
+  refusedRow,
   reviewRowLabel,
 } from '@/features/import/review-categorise-call'
 import { useErrorMessage } from '@/hooks/use-app-mutation'
@@ -42,7 +46,7 @@ const SelectionContext = createContext<Selection | null>(null)
  * The review's category tools around the list: a bar to give several selected rows one
  * category, and (through the rows) a category picker on each row. Only in the review view.
  */
-// R-IMPORT-530: a category on the row itself, and one category for several rows at once.
+// R-IMPORT-530 R-IMPORT-536: a category on the row itself, and one for several rows at once.
 export function ReviewCategorise({
   budgetId,
   rows,
@@ -89,14 +93,13 @@ export function ReviewCategorise({
   )
 }
 
-interface Outcome {
-  total: number
-  saved: number
-  /** The row the run stopped at, why, and whether its category was saved. */
-  stopped: { row: Transaction; reason: string; categorySaved: boolean } | null
-  /** Rows not saved and confirmed: the one it stopped at and those after it. */
-  notSaved: Transaction[]
-}
+/** What one call answered: every row saved, or none (R-IMPORT-536). */
+type Outcome =
+  | { kind: 'saved'; count: number }
+  /** Refused as a whole; `row` is the one refused, when the database named it. */
+  | { kind: 'refused'; rows: Transaction[]; row: Transaction | null; reason: string }
+  /** No answer came back: they may have been saved. */
+  | { kind: 'unknown'; reason: string }
 
 function BulkBar({
   budgetId,
@@ -120,7 +123,6 @@ function BulkBar({
   })
   const categories = useCategories(budgetId)
   const [categoryId, setCategoryId] = useState('')
-  const [done, setDone] = useState(0)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   // Leaves in force now; a row dated where one is not in force is refused by the database,
   // and the run stops there and says so.
@@ -134,49 +136,26 @@ function BulkBar({
   const allSelected = chosen.length === eligible.length
 
   const run = async () => {
-    const queue = chosen
-    const first = queue[0]
-    if (!first) return
-    try {
-      assertOnline()
-    } catch (error) {
-      setOutcome({
-        total: queue.length,
-        saved: 0,
-        stopped: { row: first, reason: errorMessage(error), categorySaved: false },
-        notSaved: queue,
-      })
-      return
-    }
     onRunning(true)
     setOutcome(null)
-    setDone(0)
-    let saved = 0
-    let stopped: Outcome['stopped'] = null
-    const left = new Set(selected)
-    for (const row of queue) {
-      try {
-        await categoriseAndConfirm(row, categoryId)
-        saved += 1
-        left.delete(row.id)
-        setDone(saved)
-      } catch (error) {
-        const notConfirmed = error instanceof NotConfirmed
-        stopped = {
-          row,
-          reason: errorMessage(notConfirmed ? error.reason : error),
-          categorySaved: notConfirmed,
-        }
-        break
-      }
+    try {
+      assertOnline()
+      const count = await categoriseImports(budgetId, chosen, categoryId)
+      setOutcome({ kind: 'saved', count })
+      // Also a toast: when every row is done the list (and this bar) may go away.
+      toast.success(t('import.review.bulk.allDone', { count }))
+      onSelect(new Set())
+    } catch (error) {
+      const reason = errorMessage(error)
+      setOutcome(
+        isLostAnswer(error)
+          ? { kind: 'unknown', reason }
+          : { kind: 'refused', rows: chosen, row: refusedRow(error, chosen), reason },
+      )
+    } finally {
+      onRunning(false)
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.budget(budgetId) })
     }
-    const notSaved = stopped ? queue.slice(queue.indexOf(stopped.row)) : []
-    setOutcome({ total: queue.length, saved, stopped, notSaved })
-    // Also a toast: when every row is done the list (and this bar) may go away.
-    if (!stopped) toast.success(t('import.review.bulk.allDone', { count: saved }))
-    onSelect(left)
-    onRunning(false)
-    void queryClient.invalidateQueries({ queryKey: budgetKeys.budget(budgetId) })
   }
 
   if (hidden) return null
@@ -239,20 +218,24 @@ function BulkBar({
         </div>
         <Button
           type="button"
-          disabled={running || chosen.length === 0 || categoryId === ''}
+          disabled={
+            running || chosen.length === 0 || chosen.length > MAX_ROWS_PER_CALL || categoryId === ''
+          }
           onClick={() => void run()}
         >
           {running
-            ? t('import.review.bulk.running', { done, count: chosen.length })
+            ? t('import.review.bulk.running', { count: chosen.length })
             : t('import.review.bulk.apply', { count: chosen.length })}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">{t('import.review.bulk.help')}</p>
+      <p className="text-xs text-muted-foreground">
+        {chosen.length > MAX_ROWS_PER_CALL
+          ? t('import.review.bulk.tooMany', { count: MAX_ROWS_PER_CALL })
+          : t('import.review.bulk.help')}
+      </p>
       <div aria-live="polite" className="contents">
         {running && (
-          <p className="sr-only">
-            {t('import.review.bulk.running', { done, count: chosen.length })}
-          </p>
+          <p className="sr-only">{t('import.review.bulk.running', { count: chosen.length })}</p>
         )}
         {outcome && <OutcomeNotice outcome={outcome} />}
       </div>
@@ -262,38 +245,41 @@ function BulkBar({
 
 function OutcomeNotice({ outcome }: { outcome: Outcome }) {
   const { t } = useTranslation()
-  if (!outcome.stopped) {
+  if (outcome.kind === 'saved') {
     return (
       <Alert data-testid="review-bulk-outcome">
         <CircleCheckIcon aria-hidden />
         <AlertDescription>
-          {t('import.review.bulk.allDone', { count: outcome.saved })}
+          {t('import.review.bulk.allDone', { count: outcome.count })}
         </AlertDescription>
       </Alert>
     )
   }
-  const { stopped } = outcome
+  if (outcome.kind === 'unknown') {
+    return (
+      <Alert variant="destructive" data-testid="review-bulk-outcome">
+        <CircleAlertIcon aria-hidden />
+        <AlertTitle>{t('import.review.bulk.unknown')}</AlertTitle>
+        <AlertDescription className="flex flex-col gap-1.5">
+          <p>{outcome.reason}</p>
+          <p>{t('import.review.bulk.unknownHelp')}</p>
+        </AlertDescription>
+      </Alert>
+    )
+  }
   return (
     <Alert variant="destructive" data-testid="review-bulk-outcome">
       <CircleAlertIcon aria-hidden />
-      <AlertTitle>
-        {t('import.review.bulk.partial', { saved: outcome.saved, count: outcome.total })}
-      </AlertTitle>
+      <AlertTitle>{t('import.review.bulk.noneSaved', { count: outcome.rows.length })}</AlertTitle>
       <AlertDescription className="flex flex-col gap-1.5">
         <p>
-          {t(
-            stopped.categorySaved
-              ? 'import.review.bulk.stoppedConfirm'
-              : 'import.review.bulk.stopped',
-            { row: reviewRowLabel(stopped.row), reason: stopped.reason },
-          )}
+          {outcome.row
+            ? t('import.review.bulk.refusedRow', {
+                row: reviewRowLabel(outcome.row),
+                reason: outcome.reason,
+              })
+            : outcome.reason}
         </p>
-        <p>{t('import.review.bulk.notSaved', { count: outcome.notSaved.length })}</p>
-        <ul className="list-disc pl-5" data-testid="review-bulk-not-saved">
-          {outcome.notSaved.map((row) => (
-            <li key={row.id}>{reviewRowLabel(row)}</li>
-          ))}
-        </ul>
         <p>{t('import.review.bulk.stillSelected')}</p>
       </AlertDescription>
     </Alert>

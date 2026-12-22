@@ -167,18 +167,19 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.plan.outputs.skip != 'true'
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - if: steps.plan.outputs.skip != 'true'
         run: npm ci
 
-      # The same frontend checks as CI, so a manual run on a broken ref cannot ship it.
-      - if: steps.plan.outputs.skip != 'true'
+      # The same frontend checks as CI, so a manual run on a broken ref cannot ship it. An
+      # automatic run follows a green Main run of this very commit: not repeated.
+      - if: steps.plan.outputs.skip != 'true' && github.event_name == 'workflow_dispatch'
         run: npm run lint
-      - if: steps.plan.outputs.skip != 'true'
+      - if: steps.plan.outputs.skip != 'true' && github.event_name == 'workflow_dispatch'
         run: npm run typecheck
-      - if: steps.plan.outputs.skip != 'true'
+      - if: steps.plan.outputs.skip != 'true' && github.event_name == 'workflow_dispatch'
         run: npm test
 
       - name: Build
@@ -189,9 +190,10 @@ jobs:
           VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH }}
           SHA: ${{ steps.plan.outputs.sha }}
         run: |
-          npm run build
-          # Which commit is live: read by the migration check of the next deploy.
-          printf '{ "commit": "%s", "built": "%s" }\n' "$SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > dist/version.json
+          VITE_COMMIT="$SHA" npm run build
+          # version.json says which commit is live: read by the migration check of the next
+          # deploy and by open tabs. The live release's files stay for one more release.
+          node .github/scripts/keep-live-assets.mjs "$SITE_URL" dist "$SHA"
 
       - name: Check build output
         if: steps.plan.outputs.skip != 'true'
@@ -200,7 +202,8 @@ jobs:
         run: |
           test -f dist/index.html || { echo "::error::dist/index.html is missing"; exit 1; }
           test -f dist/.htaccess || { echo "::error::dist/.htaccess is missing"; exit 1; }
-          # Check the policy that actually ships.
+          # The browser may talk to this project only; then check the policy that actually ships.
+          node .github/scripts/narrow-csp.mjs dist/.htaccess "$VITE_SUPABASE_URL"
           node .github/scripts/check-csp.mjs dist/.htaccess "$VITE_SUPABASE_URL"
 
       - name: Upload over FTPS
@@ -244,7 +247,8 @@ jobs:
           #    written over in place.
           # 3. index.html, which switches visitors to the new assets, then version.json, which
           #    records the release only once it is live.
-          # 4. Delete files that are no longer in the build (old hashed assets).
+          # 4. Delete files that are neither in the build nor in the release before it (old hashed
+          #    assets; keep-live-assets.mjs copied that release's into dist/).
           lftp -c "$connect; set xfer:make-backup no; \
                    $m --parallel=2 --ignore-time dist/assets/ '${remote}assets/'; \
                    $m --overwrite -x '^index\.html$' -x '^version\.json$' -x '^assets/' dist/ '$remote'; \

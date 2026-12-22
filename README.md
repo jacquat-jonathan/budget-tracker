@@ -19,7 +19,7 @@ no custom server: the build output is plain files that any static host can serve
 
 ## Prerequisites
 
-- Node.js 22 or newer, and npm
+- Node.js 24 (`.nvmrc`, the version CI uses; 22 also works), and npm
 - For the local backend: Docker (or a compatible runtime) for the Supabase local stack. The
   Supabase CLI is a dev dependency and runs through `npx supabase`. See
   [`docs/local-supabase.md`](docs/local-supabase.md).

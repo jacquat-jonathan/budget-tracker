@@ -25,6 +25,7 @@ Contents:
 - [Backups](#backups)
 - [Email templates](#email-templates)
 - [The free project pauses after a week without use](#the-free-project-pauses-after-a-week-without-use)
+- [Errors in production](#errors-in-production)
 - [Roll back](#roll-back)
 - [What can only be known once it is deployed](#what-can-only-be-known-once-it-is-deployed)
 - [Troubleshooting](#troubleshooting)
@@ -32,7 +33,7 @@ Contents:
 
 ## What you need
 
-- A computer with Node.js 22 or newer, npm, Git and **Docker** (running). Docker is needed for
+- A computer with Node.js 24 (`.nvmrc`), npm, Git and **Docker** (running). Docker is needed for
   `npx supabase db dump` (backups), which runs `pg_dump` in a container. Run `npm install` in
   the repository once; the Supabase CLI is a dev dependency (`npx supabase --version` prints
   the pinned version, 3.1.0 when this was written).
@@ -188,6 +189,9 @@ seq 300 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST \
   (locally from 7 to 9 ms to a median of 115 to 206 ms). Decide with Q-281 whether to accept
   that or to put a limit in front of the API, and write the answer there.
 
+**Found on 2026-12-21:** 1, 3 and 10 MB all reached the function, 50 MB got no answer, and all 300
+calls were answered 400: neither limit exists at those sizes. Q-280 and Q-281 hold the decision.
+
 **Check:** you have both answers written down, and Q-280 and Q-281 say what was found.
 
 ### 7. Infomaniak: site folder, HTTPS and an FTP-only deploy user
@@ -247,27 +251,23 @@ Only the two `VITE_SUPABASE_*` values (and the base path) reach the browser.
 **Check:** `gh secret list` shows the three secrets and `gh variable list` the five
 variables.
 
-### 9. Narrow the Content-Security-Policy to your project (recommended)
+### 9. The Content-Security-Policy names your project only
 
-`public/.htaccess` allows the browser to connect to any `*.supabase.co` project. Replace in
-its `Content-Security-Policy` line
+`public/.htaccess` allows the browser to connect to any `*.supabase.co` project. The Deploy
+workflow replaces that with the project of `VITE_SUPABASE_URL` in the built file, over https and
+wss (`.github/scripts/narrow-csp.mjs`), then checks the result: nothing to edit. For a build
+uploaded by hand, run it yourself after the build:
 
-```
-connect-src 'self' https://*.supabase.co wss://*.supabase.co;
-```
-
-with your project only:
-
-```
-connect-src 'self' https://<ref>.supabase.co wss://<ref>.supabase.co;
+```sh
+node .github/scripts/narrow-csp.mjs dist/.htaccess https://<ref>.supabase.co
 ```
 
-and commit. If the project is served from a custom domain instead of `*.supabase.co`, list
-that domain (https and wss) the same way, or the app cannot reach Supabase. Keep
-`script-src 'self'` as it is: the app has no inline script (C-CSP-001, C-CSP-002).
+If the project is served from a custom domain instead of `*.supabase.co`, nothing changes:
+the script writes that domain. Keep `script-src 'self'` as it is: the app has no inline
+script (C-CSP-001, C-CSP-002).
 
-**Check:** `node .github/scripts/check-csp.mjs public/.htaccess https://<ref>.supabase.co`
-prints nothing and exits 0 (`echo $?` prints 0).
+**Check:** after a deploy, `curl -sI https://budget.example.ch/ | grep -i content-security`
+names your project and no `*`.
 
 ### 10. Check, once more, that the migrations are on the project
 
@@ -294,14 +294,16 @@ Run workflow, or `gh workflow run Deploy` with `-f dry_run=true`, `-f schema_pus
 
 It checks the variables and secrets and that the CSP allows `VITE_SUPABASE_URL`, compares the
 migrations with the live release (step 10), runs `npm run lint`, `npm run typecheck` and
-`npm test`, builds with the variables of step 8, writes `dist/version.json`, checks the built
+`npm test` when started by hand (an automatic run follows a green Main run of the same commit), builds with the variables of step 8, writes `dist/version.json`, checks the built
 `dist/.htaccess` again and uploads `dist/` with lftp over FTPS (TLS forced, certificate
 verified), in this order, so a visitor never gets a page whose files are missing:
 
 1. new files of `assets/` only (their names carry a content hash);
 2. the other files except `index.html` and `version.json`, written over in place;
 3. `index.html`, then `version.json`;
-4. a delete pass removing what is no longer in the build (old assets). It keeps
+4. a delete pass removing what is neither in the build nor in the release it replaces: that
+   release's assets stay for one more deploy, so a tab opened before it goes on working
+   (`.github/scripts/keep-live-assets.mjs`, D-670). It keeps
    `.well-known/`, `.user.ini` and `.infomaniak-maintenance.html` (Infomaniak's own files).
 
 Its log lists every file it uploaded or deleted. A dry run lists the same without changing
@@ -452,8 +454,8 @@ git tag -l 'v*' --sort=-v:refname | head -3   # live version first
 ```
 
 **A fix that cannot wait** may go straight to `main` through a pull request into `main`; merge
-`main` back into `dev` right after (`git switch dev && git pull && git merge origin/main && git
-push`), or the next Release pull request conflicts.
+`main` back into `dev` right after with a pull request (`gh pr create --base dev --head main`), or
+the next Release pull request conflicts. `dev` accepts no direct push.
 
 **One-time setup (owner):**
 
@@ -493,49 +495,69 @@ Backups) for what is listed and for how many days. If nothing is listed, or noth
 download, **your own dumps are the only backup**. Take them anyway: they are yours, outside
 Supabase.
 
-**Take a dump** (needs Docker running; flags checked with `npx supabase db dump --help` of
-the pinned CLI 3.1.0):
+**Take a backup** (needs Docker running and the repository linked, step 2):
 
 ```sh
-mkdir -p ~/budget-backups/$(date +%F)
-npx supabase db dump --remote --data-only --use-copy \
-  --schema auth,public,private --exclude private.period_keyed_tables \
-  -f ~/budget-backups/$(date +%F)/data.sql
-npx supabase db dump --remote -f ~/budget-backups/$(date +%F)/schema.sql   # for reference
+npm run db:backup                    # into ~/budget-backups
+npm run db:backup -- /Volumes/Disk   # or into another folder, for example an external disk
 ```
 
-Run it from the repository folder (where `supabase/` is linked) or add
-`--workdir <repository>`. Why these flags:
+`scripts/db/backup.sh` dumps the accounts and the app's data (`auth`, `public`, `private`),
+encrypts the dump on the way to the file (AES-256, never unencrypted on disk), then reads the
+file back and refuses it when the accounts, budgets, periods and transactions are not all there.
+`private.period_keyed_tables` is left out: the migrations fill it, and restored on top of them it
+collides. The migration history is not in the file; the migrations recreate it.
 
-- `--schema auth,public,private`: the app's data is in `public` and `private`, the accounts
-  in `auth` (so the file holds email addresses and password hashes: keep it like a
-  password). The app uses no other schema (no file storage); a dump of every schema also
-  holds storage tables that the restore is not allowed to write (`permission denied`,
-  seen locally).
-- `--exclude private.period_keyed_tables`: that table is filled by the migrations
-  themselves; restored on top of them it collides (`duplicate key`, seen locally).
-- The migration history (`supabase_migrations`) is never in a data dump; the migrations
-  recreate it.
+It connects with the CLI's own login (`npx supabase login`, with an account that can write to the
+project's database), so it needs no database password. To see which projects the login reaches:
+`npx supabase projects list`. A 403, or a project missing from that list, means the CLI is signed
+in to another account.
 
-`schema.sql` is not needed for the restore below (the migrations make the schema); keep it to
-see what the database looked like at that date.
+**Once, before the first backup,** put the passphrase that encrypts it in the macOS keychain (the
+command asks for the value, so it is in no file and no shell history):
 
-**Where to keep it:** outside the computer and outside Supabase, encrypted: for example an
-encrypted archive (`gpg -c data.sql`, then delete the plain file) on a drive you own and in a
-second place (kDrive, another disk). Keep several dates; delete old ones on purpose.
+```sh
+security add-generic-password -a "$USER" -s budget-tracker-backup -w  # a new, long passphrase
+```
 
-**How often:** after each month's import at least, and before every release with migrations.
+Keep the passphrase in your password manager too: **without it no backup can be read.** On
+another system, set `BACKUP_PASSPHRASE` instead.
+
+**Where to keep it:** the folder is on the same computer. Point it at a synchronised folder
+(kDrive) or copy the files to a second place; they are encrypted. The script deletes nothing:
+delete old ones on purpose.
+
+**How often:** after each month's import at least, and before every release with migrations. To
+run it by itself every Sunday at 20:00 (or at the next wake-up), save this as
+`~/Library/LaunchAgents/ch.jacquatjonathan.budget-backup.plist` with the repository's path, then
+run `launchctl load` on that file. Docker must be running; the result is in the log file.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>ch.jacquatjonathan.budget-backup</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/zsh</string><string>-lc</string>
+    <string>cd /path/to/budget-tracker &amp;&amp; npm run db:backup</string></array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>20</integer></dict>
+  <key>StandardOutPath</key><string>/tmp/budget-backup.log</string>
+  <key>StandardErrorPath</key><string>/tmp/budget-backup.log</string>
+</dict></plist>
+```
 
 **Restore into a new project:**
 
 1. Create a new project and link it (steps 1 and 2).
 2. Push the migrations of the **same release** as the dump (step 3): this creates the schema,
    the migration history and the table left out of the dump.
-3. Load the data in one transaction that stops at the first error (`data.sql` turns off
+3. Load the data in one transaction that stops at the first error (the dump turns off
    triggers while it loads):
 
    ```sh
-   psql "<connection string>" --single-transaction --variable ON_ERROR_STOP=1 --file data.sql
+   npm run -s db:backup -- --decrypt ~/budget-backups/<file> \
+     | psql "<connection string>" --single-transaction --variable ON_ERROR_STOP=1
    ```
 
    The connection string is in the dashboard (the "Connect" button, with your database
@@ -543,10 +565,10 @@ second place (kDrive, another disk). Keep several dates; delete old ones on purp
 4. Do steps 4, 5 and 9 to 13 again for the new project (its URL and keys are new). Existing
    accounts sign in with the passwords they had.
 
-This was rehearsed on the local stack (2026-11-17): a household with 6 accounts, 1 budget,
-71 transactions, 5 periods and 4 transfers was dumped with the command above, the database
-reset to the migrations only (`npx supabase db reset --no-seed`), the file loaded with the
-`psql` command above, and every count came back equal. **Not verified** against a hosted
+This was rehearsed on a local stack, last on 2026-12-22 with the script: 3 accounts, 3 budgets, 33
+periods, 49 transactions, 2 import batches and 2 transfers were backed up, the database reset to
+the migrations only (`npx supabase db reset --no-seed`), the backup loaded as above, and every
+count and the sum of the transactions came back equal. **Not verified** against a hosted
 project, where the `postgres` role's rights on the `auth` schema may differ: if the load stops
 with a permission error on `auth`, write down the message and ask Supabase support how to
 import users.
@@ -611,6 +633,20 @@ the project and choose to restore (resume) it; it takes a few minutes. Nothing i
 pause (not verified: check what the dashboard says about long pauses). Using the app at
 least once a week avoids it.
 
+## Errors in production
+
+An unexpected error in the deployed app is kept in the database for 90 days (R-APP-542): the
+page, the error's type, its message without digits or quoted text, and where in the code it
+happened. Read them in the dashboard, SQL Editor:
+
+```sql
+select created_at, release, page, name, message, stack
+from private.client_errors order by created_at desc limit 50;
+```
+
+`release` is the commit. The locations are those of the built files; to find the source, check out
+that commit and run `npm run build -- --sourcemap`, with the same `VITE_` variables.
+
 ## Roll back
 
 Run the Deploy workflow by hand with the **ref** input set to the last good commit of `main`
@@ -631,7 +667,7 @@ the way back for the data.
 - Whether Infomaniak's Apache honours every rule of `.htaccess`: the rewrite to
   `index.html`, the real 404 for missing files under `assets/`, the security headers
   (including the Content-Security-Policy), the caching headers and compression. They were
-  checked with stock Apache 2.4 only. Step 12 checks them on the real host.
+  checked with stock Apache 2.4 first, and on the live site on 2026-12-21. Step 12 repeats it.
 - The hosted project's request body limit and rate limits (step 6, Q-280, Q-281).
 - Email delivery: whether the confirmation and reset emails arrive, from your sender, and
   are not filtered as spam (step 13).
