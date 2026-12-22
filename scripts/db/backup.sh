@@ -8,12 +8,13 @@
 #
 # The dump goes from pg_dump through openssl to the file: it is never on disk unencrypted. It
 # holds email addresses and password hashes. Needs Docker, and the repository linked to the
-# project (`npx supabase link`).
+# project (`npx supabase link`) with the CLI signed in to an account that can write to its
+# database: the CLI then makes a short-lived login role, so no database password is needed (it
+# uses SUPABASE_DB_PASSWORD when that is set).
 #
-# Two secrets, from the environment or else the macOS keychain (never an argument):
-#   SUPABASE_DB_PASSWORD   keychain item budget-tracker-db
-#   BACKUP_PASSPHRASE      keychain item budget-tracker-backup; keep a copy in a password
-#                          manager: without it the backups cannot be read
+# One secret, BACKUP_PASSPHRASE, from the environment or else the macOS keychain item
+# budget-tracker-backup (never an argument). Keep a copy in a password manager: without it the
+# backups cannot be read.
 set -euo pipefail
 umask 077
 
@@ -40,7 +41,6 @@ target=(--remote)
 if [ "${1:-}" = --local ]; then target=(); shift; fi
 folder=${1:-$HOME/budget-backups}
 cd "$(dirname "$0")/../.."
-[ ${#target[@]} -eq 0 ] || secret SUPABASE_DB_PASSWORD budget-tracker-db
 secret BACKUP_PASSPHRASE budget-tracker-backup
 mkdir -p "$folder"
 
