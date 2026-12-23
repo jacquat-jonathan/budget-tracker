@@ -18,7 +18,7 @@ A personal / household budget tracker. A budget starts from the monthly total of
 - [Actors](#actors)
 - [How to read this](#how-to-read-this)
 
-659 rules (640 active, 0 planned), 29 conventions, 418 decisions, 55 open questions. 0 rules and conventions are marked **TEST PENDING**.
+660 rules (641 active, 0 planned), 29 conventions, 419 decisions, 55 open questions. 0 rules and conventions are marked **TEST PENDING**.
 
 ## Build steps and features
 
@@ -353,6 +353,10 @@ Accounts, planned transfers after payday, a per-period checklist and the money f
   - Why: An error page was only written to the visitor's own console.
   - Related: D-671
   - Source: owner-request: project audit, all steps, 2026-12-21; code: src/lib/error-report.ts
+- **R-APP-543** The account menu shows the version that is live, as its tag names it (Version 0.1.4); a build that is not a release shows none.
+  _active · enforced by test · F-SHELL_
+  - Related: D-675, D-660
+  - Source: owner-request: see the version on the website, 2026-12-23; code: src/components/layout/nav-user.tsx
 
 ### Accounts and sign-in
 
@@ -8650,6 +8654,21 @@ The published history is not rewritten.
 **Rejected:** none recorded.
 
 Source: owner-request: "Q-377: leave it", 2026-12-23
+
+### D-675 The deploy chooses the version before the build (accepted)
+
+The Deploy workflow works out the next vX.Y.Z before building, builds it into the app (VITE_VERSION) and version.json, and tags the commit with that same version once the upload succeeded. The rules for the number are those of D-660.
+
+**Why:** The version was only known after the upload, so the app could not show it. A failed upload still leaves no tag, and its number is used by the next one.
+
+**Rejected:**
+
+- Reading the version from GitHub in the browser: another service to call, which the Content-Security-Policy rightly forbids.
+- The version in package.json: a commit per release, where the tag is the record.
+
+Related: D-660, R-APP-543
+
+Source: owner-request: see the version on the website, 2026-12-23; code: .github/workflows/deploy.yml
 
 ## Open questions
 

@@ -8,7 +8,6 @@ src/components/ui
 src/lib/database.types.ts
 # Owned and formatted by the backend side.
 supabase
-.github
 docs
 CLAUDE.md
 
