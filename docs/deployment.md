@@ -36,7 +36,7 @@ Contents:
 - A computer with Node.js 24 (`.nvmrc`), npm, Git and **Docker** (running). Docker is needed for
   `npx supabase db dump` (backups), which runs `pg_dump` in a container. Run `npm install` in
   the repository once; the Supabase CLI is a dev dependency (`npx supabase --version` prints
-  the pinned version, 3.1.0 when this was written).
+  the pinned version).
 - A Supabase account (https://supabase.com) and an Infomaniak web hosting.
 - Admin rights on the GitHub repository (for the deploy workflow's secrets).
 - A password manager for: the database password, the FTP deploy user's password.
@@ -507,6 +507,9 @@ It connects with the CLI's own login (`npx supabase login`, with an account that
 project's database), so it needs no database password. To see which projects the login reaches:
 `npx supabase projects list`. A 403, or a project missing from that list, means the CLI is signed
 in to another account.
+
+After an update of the CLI, macOS asks once whether the new program may read its saved login: the
+command waits, possibly without a word, until you answer that dialog ("Always Allow").
 
 **Once, before the first backup,** put the passphrase that encrypts it in the macOS keychain (the
 command asks for the value, so it is in no file and no shell history):

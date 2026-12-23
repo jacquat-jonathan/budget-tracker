@@ -15,7 +15,7 @@ export function canCategoriseInReview(row: Transaction): boolean {
   return (
     row.review_state === 'to_review' &&
     row.kind !== 'extra_income' &&
-    row.debt_ended !== true &&
+    !row.debt_ended &&
     !row.subscription_id &&
     !row.debt_id &&
     !row.transfer_id
