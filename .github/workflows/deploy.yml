@@ -29,7 +29,7 @@ on:
       ref:
         description: Git ref to deploy (branch, tag or commit SHA). Empty deploys the branch selected above. Only a commit on main is uploaded; any other is a dry run. An earlier commit of main is the rollback path.
         required: false
-        default: ""
+        default: ''
       dry_run:
         description: Dry run. Build and list what would be uploaded and deleted on the server; change nothing.
         type: boolean
@@ -323,7 +323,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.deploy.outputs.sha }}
-              fetch-depth: 0
+          fetch-depth: 0
 
       # The version the deploy job chose and built into the app.
       - name: Tag the deployed commit vX.Y.Z

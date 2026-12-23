@@ -44,7 +44,10 @@ for (const name of live) {
   // Only plain file names: the list comes from the network.
   if (!/^[\w-][\w.-]*$/.test(name) || existsSync(join(folder, name))) continue
   try {
-    writeFileSync(join(folder, name), Buffer.from(await (await get(`assets/${name}`)).arrayBuffer()))
+    writeFileSync(
+      join(folder, name),
+      Buffer.from(await (await get(`assets/${name}`)).arrayBuffer()),
+    )
     kept += 1
   } catch (error) {
     console.log(`::warning::${error.message}`)
