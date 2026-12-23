@@ -55,6 +55,7 @@ const core: Omit<Translation, LazyKey> = {
   userMenu: {
     open: '{{identity}}. Menu du compte',
     signOut: 'Se déconnecter',
+    version: 'Version {{version}}',
     fallbackName: 'Compte',
   },
   language: {

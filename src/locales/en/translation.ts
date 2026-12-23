@@ -55,6 +55,7 @@ const core = {
   userMenu: {
     open: '{{identity}}. Account menu',
     signOut: 'Sign out',
+    version: 'Version {{version}}',
     fallbackName: 'Account',
   },
   language: {

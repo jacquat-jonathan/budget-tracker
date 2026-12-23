@@ -64,9 +64,14 @@ jobs:
             github.event.workflow_run.event == 'push')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      # The labels of merged pull requests, to choose the version.
+      pull-requests: read
     outputs:
       sha: ${{ steps.plan.outputs.sha }}
       released: ${{ steps.released.outputs.released }}
+      version: ${{ steps.version.outputs.version }}
     env:
       TARGET_REF: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.ref || github.sha }}
     steps:
@@ -182,6 +187,48 @@ jobs:
       - if: steps.plan.outputs.skip != 'true' && github.event_name == 'workflow_dispatch'
         run: npm test
 
+      # Patch bump from the highest vX.Y.Z tag, or minor/major when a pull request merged into
+      # main since the last released commit has that label. v0.1.0 when there is no tag yet. A
+      # rollback (an older commit of main) gets a new patch version, so the highest tag stays the
+      # one that is live. Chosen before the build, which shows it in the app; the tag itself is
+      # made only once the upload succeeded.
+      - name: Choose the version
+        id: version
+        if: steps.plan.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ steps.plan.outputs.sha }}
+        run: |
+          set -euo pipefail
+          tags=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V || true)
+          last=$(tail -n 1 <<< "$tags")
+          if [ -z "$last" ]; then
+            next=v0.1.0
+          elif [ "$(git rev-parse "$last^{commit}")" = "$SHA" ]; then
+            next=$last
+          else
+            IFS=. read -r major minor patch <<< "${last#v}"
+            bump="patch"
+            # shellcheck disable=SC2086 # one argument per tag
+            for commit in $(git rev-list --first-parent "$SHA" --not $tags); do
+              labels=$(gh api "repos/$REPO/commits/$commit/pulls" \
+                --jq '.[] | select(.base.ref == "main" and .merged_at != null) | .labels[].name')
+              if grep -qx major <<< "$labels"; then
+                bump="major"
+              elif grep -qx minor <<< "$labels" && [ "$bump" = patch ]; then
+                bump="minor"
+              fi
+            done
+            case "$bump" in
+              major) next="v$((major + 1)).0.0" ;;
+              minor) next="v$major.$((minor + 1)).0" ;;
+              *) next="v$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+          echo "Version: $next (highest tag: ${last:-none})"
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+
       - name: Build
         if: steps.plan.outputs.skip != 'true'
         env:
@@ -189,11 +236,12 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH }}
           SHA: ${{ steps.plan.outputs.sha }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VITE_COMMIT="$SHA" npm run build
+          VITE_COMMIT="$SHA" VITE_VERSION="$VERSION" npm run build
           # version.json says which commit is live: read by the migration check of the next
           # deploy and by open tabs. The live release's files stay for one more release.
-          node .github/scripts/keep-live-assets.mjs "$SITE_URL" dist "$SHA"
+          node .github/scripts/keep-live-assets.mjs "$SITE_URL" dist "$SHA" "$VERSION"
 
       - name: Check build output
         if: steps.plan.outputs.skip != 'true'
@@ -271,57 +319,27 @@ jobs:
     # Only this job can write to the repository (to push the tag); the build above stays read-only.
     permissions:
       contents: write
-      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.deploy.outputs.sha }}
-          # Every tag, and main's history since the last one.
-          fetch-depth: 0
+              fetch-depth: 0
 
-      # Patch bump from the highest vX.Y.Z tag, or minor/major when a pull request merged into
-      # main since the last released commit has that label. v0.1.0 when there is no tag yet. A
-      # rollback (an older commit of main) gets a new patch tag, so the highest tag stays the one
-      # that is live.
+      # The version the deploy job chose and built into the app.
       - name: Tag the deployed commit vX.Y.Z
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
           SHA: ${{ needs.deploy.outputs.sha }}
+          VERSION: ${{ needs.deploy.outputs.version }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           sha=$(git rev-parse "$SHA^{commit}")
-          tags=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V || true)
-          last=$(tail -n 1 <<< "$tags")
-          if [ -z "$last" ]; then
-            next=v0.1.0
-            why="first version tag"
-          elif [ "$(git rev-parse "$last^{commit}")" = "$sha" ]; then
-            echo "$last already names $sha: nothing to tag."
+          if [ "$(git rev-parse -q --verify "refs/tags/$VERSION^{commit}" || true)" = "$sha" ]; then
+            echo "$VERSION already names $sha: nothing to tag."
             exit 0
-          else
-            IFS=. read -r major minor patch <<< "${last#v}"
-            bump="patch"
-            # shellcheck disable=SC2086 # one argument per tag
-            for commit in $(git rev-list --first-parent "$sha" --not $tags); do
-              labels=$(gh api "repos/$REPO/commits/$commit/pulls" \
-                --jq '.[] | select(.base.ref == "main" and .merged_at != null) | .labels[].name')
-              if grep -qx major <<< "$labels"; then
-                bump="major"
-              elif grep -qx minor <<< "$labels" && [ "$bump" = patch ]; then
-                bump="minor"
-              fi
-            done
-            case "$bump" in
-              major) next="v$((major + 1)).0.0" ;;
-              minor) next="v$major.$((minor + 1)).0" ;;
-              *) next="v$major.$minor.$((patch + 1))" ;;
-            esac
-            why="$bump bump from $last"
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$next" -m "Deployed to $SITE_URL by $RUN_URL ($why)" "$sha"
-          git push origin "refs/tags/$next"
-          echo "Tagged $sha as $next ($why)." | tee -a "$GITHUB_STEP_SUMMARY"
+          git tag -a "$VERSION" -m "Deployed to $SITE_URL by $RUN_URL" "$sha"
+          git push origin "refs/tags/$VERSION"
+          echo "Tagged $sha as $VERSION." | tee -a "$GITHUB_STEP_SUMMARY"
