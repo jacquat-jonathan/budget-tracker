@@ -775,7 +775,7 @@ export function createMockDb(tables: Partial<MockTables> = {}): MockDb {
         (row) =>
           row.budget_id === args.p_budget_id &&
           row.review_state === 'to_review' &&
-          row.in_to_categorise === true &&
+          row.in_to_categorise &&
           row.subscription_id === null &&
           row.debt_id === null &&
           (row.merchant_key ?? '').includes(fragment),

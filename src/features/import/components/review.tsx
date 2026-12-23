@@ -269,7 +269,7 @@ export function RuleOffer({
     key !== '' &&
     after.category_id !== null &&
     after.category_id !== before.category_id &&
-    after.in_to_categorise !== true
+    !after.in_to_categorise
   const preview = useQuery({
     queryKey: [
       ...budgetKeys.merchantRules(budgetId),

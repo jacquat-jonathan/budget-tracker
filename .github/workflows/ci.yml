@@ -97,7 +97,8 @@ jobs:
         run: supabase db start
 
       - name: Check schema for typing errors
-        run: supabase db lint --fail-on error
+        # Our own schemas: the ones that ship with the Supabase image are not ours to fix.
+        run: supabase db lint --schema public,private --fail-on error
 
       - name: Security and performance advisors
         run: supabase db advisors --fail-on warn
