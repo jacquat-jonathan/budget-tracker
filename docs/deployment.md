@@ -432,7 +432,8 @@ Work does not go to `main` directly any more (D-660, C-CI-004):
    push to `main` deploys as before: Main, then Deploy.
 4. **After a successful upload** the Deploy workflow's last job, **Tag the release**, tags the
    deployed commit with an annotated tag `vX.Y.Z` and pushes it. No GitHub Release is made. The
-   highest `v*` tag is therefore always the version that is live:
+   highest `v*` tag is therefore always the version that is live. The number is chosen before the
+   build, so the app shows it in the account menu and `/version.json` names it (D-675):
    - patch bump from the highest `v*` tag (`v0.3.1` → `v0.3.2`);
    - **minor** or **major** bump instead when a pull request merged into `main` since the last
      released commit (normally the Release pull request) has the label `minor` or `major`.

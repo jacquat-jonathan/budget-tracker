@@ -53,7 +53,12 @@ export default defineConfig({
   webServer: {
     command: `npx vite build --outDir ${DIST} --emptyOutDir && node e2e/server.mjs ${DIST} ${PORT} ${url}`,
     url: `http://127.0.0.1:${PORT}`,
-    env: { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key, VITE_BASE_PATH: '/' },
+    env: {
+      VITE_SUPABASE_URL: url,
+      VITE_SUPABASE_PUBLISHABLE_KEY: key,
+      VITE_BASE_PATH: '/',
+      VITE_VERSION: 'v0.0.1',
+    },
     reuseExistingServer: false,
     timeout: 120_000,
   },

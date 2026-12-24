@@ -13,6 +13,7 @@ import {
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar'
 import { useAuth } from '@/features/auth/auth-context'
 import { useDisplayName } from '@/features/profile/use-profile'
+import { appVersion } from '@/lib/app-version'
 
 function initials(text: string): string {
   const parts = text.split(/[\s@._-]+/).filter(Boolean)
@@ -48,6 +49,7 @@ export function NavUser() {
   const { user, signOut } = useAuth()
   const displayName = useDisplayName()
   const email = user?.email
+  const version = appVersion()
   const name = displayName ?? email ?? t('userMenu.fallbackName')
 
   return (
@@ -81,6 +83,15 @@ export function NavUser() {
             <LogOutIcon />
             {t('userMenu.signOut')}
           </DropdownMenuItem>
+          {version && (
+            // R-APP-543
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                {t('userMenu.version', { version })}
+              </DropdownMenuLabel>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </SidebarMenuItem>

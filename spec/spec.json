@@ -9058,6 +9058,19 @@
       ]
     },
     {
+      "id": "R-APP-543",
+      "area": "app",
+      "statement": "The account menu shows the version that is live, as its tag names it (Version 0.1.4); a build that is not a release shows none.",
+      "feature": "F-SHELL",
+      "status": "active",
+      "enforcement": "test",
+      "related": ["D-675", "D-660"],
+      "source": [
+        "owner-request: see the version on the website, 2026-12-23",
+        "code: src/components/layout/nav-user.tsx"
+      ]
+    },
+    {
       "status": "active",
       "enforcement": "test",
       "id": "R-IMPORT-531",
@@ -15251,6 +15264,22 @@
       "status": "accepted",
       "related": [],
       "source": ["owner-request: \"Q-377: leave it\", 2026-12-23"]
+    },
+    {
+      "id": "D-675",
+      "title": "The deploy chooses the version before the build",
+      "decision": "The Deploy workflow works out the next vX.Y.Z before building, builds it into the app (VITE_VERSION) and version.json, and tags the commit with that same version once the upload succeeded. The rules for the number are those of D-660.",
+      "why": "The version was only known after the upload, so the app could not show it. A failed upload still leaves no tag, and its number is used by the next one.",
+      "rejected": [
+        "Reading the version from GitHub in the browser: another service to call, which the Content-Security-Policy rightly forbids.",
+        "The version in package.json: a commit per release, where the tag is the record."
+      ],
+      "status": "accepted",
+      "related": ["D-660", "R-APP-543"],
+      "source": [
+        "owner-request: see the version on the website, 2026-12-23",
+        "code: .github/workflows/deploy.yml"
+      ]
     }
   ],
   "conventions": [

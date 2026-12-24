@@ -29,3 +29,8 @@ export function firstReloadFor(commit: string): boolean {
     return false
   }
 }
+
+/** The released version without its "v"; null outside a deployed build. */
+export function appVersion(version: string | undefined = import.meta.env.VITE_VERSION) {
+  return version?.replace(/^v/, '') || null
+}

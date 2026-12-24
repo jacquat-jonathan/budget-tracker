@@ -117,6 +117,7 @@ test('signs up, plans, spends and closes a period', async ({ page }) => {
 
   await test.step('signs out and in again', async () => {
     await page.getByRole('button', { name: /Account menu/ }).click()
+    await expect(page.getByText('Version 0.0.1')).toBeVisible()
     await page.getByRole('menuitem', { name: 'Sign out' }).click()
     await expect(page).toHaveURL(/sign-in/)
     await page.locator('[name=email]').fill(email)
