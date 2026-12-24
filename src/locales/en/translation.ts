@@ -55,6 +55,7 @@ const core = {
   userMenu: {
     open: '{{identity}}. Account menu',
     signOut: 'Sign out',
+    version: 'Version {{version}}',
     fallbackName: 'Account',
   },
   language: {
@@ -266,6 +267,9 @@ const core = {
         'The budget is busy with another import: nothing was written. Send the same part again.',
       call_cancelled:
         'The import took too long and was cancelled: nothing was written. Send the same part again.',
+      request_too_large: 'This is too much data to send at once. Send it in smaller parts.',
+      length_required: 'The request did not say how much data it holds. Send it again.',
+      too_many_calls: 'Too many calls from this address. Wait a minute and try again.',
       budget_not_found: 'This budget no longer exists, or you are no longer one of its members.',
       income_not_found: 'This income no longer exists.',
       period_not_found: 'This period no longer exists.',

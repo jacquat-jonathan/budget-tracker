@@ -112,6 +112,9 @@ below lists the rule ids it implements.
   members' incomes. Owner-only: delete the budget, set the end date, invite, cancel
   invitations, remove members. Anonymous visitors can do nothing. (R-MEMBER-001 to
   R-MEMBER-004, R-INCOME-050, R-SECURITY-003)
+- **Request limits**: `public.check_request` runs before every request and refuses a body above
+  3 MB and, without a session, more than about 60 calls a minute from one address (`Retry-After`
+  says when to come back). It is not for clients to call. (R-SECURITY-346, R-SECURITY-347)
 - **Embedding**: `budgets` has two relationships to `incomes` (its incomes, and its primary
   income). Disambiguate embeds, for example
   `budgets?select=*,incomes!incomes_budget_id_fkey(*)`; otherwise PostgREST answers
@@ -1208,9 +1211,8 @@ only fillers, blank patterns, joiners, selectors or tags, is empty, so such a na
 
 The whole `p_rows` argument of one call: an array of 1 to 500 rows (250 for a token) and at
 most **2 MB** (`invalid_rows`), checked when the function starts, before any row is read
-(R-IMPORT-250). The request body itself is read and parsed by the API before the function
-runs: what bounds it there is the gateway, not yet verified for the hosted project (Q-280). A
-body that is not JSON is answered by PostgREST (`PGRST102`); one nested too deep to parse by
+(R-IMPORT-250). A request body above 3 MB is
+refused before the function runs (R-SECURITY-346). A body that is not JSON is answered by PostgREST (`PGRST102`); one nested too deep to parse by
 the database parser (`54001`): neither reaches the function.
 
 **What a row does** (`import_row_result`, one per row, in order):
@@ -2337,6 +2339,7 @@ Step 6 fix round 2 and step 7 messages (D-451 to D-467, D-452 as amended):
 | `token_busy`, `imports_busy` | another call of this token is working, or every slot for token work is taken: nothing was done or counted; send the same chunk again after a pause (token import's `error` column) |
 | `budget_busy` | the token import waited a second for its budget, held by another call: nothing written (counted); send again |
 | `call_cancelled` | the token import was cancelled (statement timeout): nothing written, counted; send again |
+| `request_too_large` (HTTP 413), `length_required` (411), `too_many_calls` (429) | refused before the call ran ("Request limits"): send less, state the length, or wait a minute |
 | `import_limit_reached` | the budget's import storage is used up; the detail names the limit (`{"limit": ...}`): `imports_per_day` (the members' 200 new imports within 24 hours; tokens have 50 of their own), `rows_per_day` (20 000 rows within 24 hours, tokens at most 10 000 of them), `imports_kept` (2 000 batches kept that all still hold something); the day's limits free 24 hours after the oldest use, undoing an import does not give them back |
 | `chunk_expired` | that chunk was recorded but its answer is no longer kept: it is not imported again (list the batch's rows instead) |
 | `interest_before_opening` | the period's start cannot move to on or before the opening of a debt that has interest in that period (`move_period_start`, and the preview's `refusal`) |

@@ -213,6 +213,26 @@ describe('a name already used [R-APP-539]', () => {
   })
 })
 
+describe('the version in the account menu [R-APP-543]', () => {
+  afterEach(() => vi.unstubAllEnvs())
+  async function openMenu() {
+    mock.current = createSupabaseMock(fakeSession(), householdDb())
+    renderRoutes(routes, '/')
+    await userEvent.click((await screen.findAllByRole('button', { name: /Account menu/ }))[0]!)
+    return screen.findByRole('menu')
+  }
+
+  it('is the released one, as its tag names it', async () => {
+    vi.stubEnv('VITE_VERSION', 'v0.1.4')
+    expect(await openMenu()).toHaveTextContent('Version 0.1.4')
+  })
+
+  it('is not shown in a build that is not a release', async () => {
+    vi.stubEnv('VITE_VERSION', '')
+    expect(await openMenu()).not.toHaveTextContent('Version')
+  })
+})
+
 describe('the sidebar for assistive technology [R-APP-540]', () => {
   it('is a navigation landmark and its two menu buttons name what they show', async () => {
     mock.current = createSupabaseMock(fakeSession(), householdDb())

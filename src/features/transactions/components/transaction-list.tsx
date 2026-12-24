@@ -112,7 +112,7 @@ export function TransactionList({
                 key={row.id}
                 row={row}
                 // A payment of an ended debt is frozen (transaction_list.debt_ended).
-                frozen={row.debt_ended === true}
+                frozen={row.debt_ended}
                 onEdit={onEdit}
                 onDelete={onDelete}
                 onAnswer={answer}

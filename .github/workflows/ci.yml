@@ -42,7 +42,7 @@ jobs:
           # The version tags: released migrations are compared with the last one.
           fetch-depth: 0
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -70,7 +70,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -97,7 +97,8 @@ jobs:
         run: supabase db start
 
       - name: Check schema for typing errors
-        run: supabase db lint --fail-on error
+        # Our own schemas: the ones that ship with the Supabase image are not ours to fix.
+        run: supabase db lint --schema public,private --fail-on error
 
       - name: Security and performance advisors
         run: supabase db advisors --fail-on warn
@@ -169,7 +170,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm

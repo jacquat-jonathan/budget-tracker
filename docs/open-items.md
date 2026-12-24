@@ -19,9 +19,8 @@ All as open questions, none blocks anything:
 - Wording: `Q-372` (should "The other pages show ..." name the pages), `Q-373` (a kept mark
   after a reopen: its own sentence).
 - Deployment: `Q-376` (move `private.period_keyed_tables` so no dump flag is needed).
-- History: `Q-377` (scrub an early commit holding a short amount string).
 - The older questions in `docs/spec.md`, in particular the statement-format ones (`Q-200` to
-  `Q-216`) and `Q-280`, `Q-281`.
+  `Q-216`).
 
 ## Never verified
 
@@ -41,8 +40,9 @@ All as open questions, none blocks anything:
 The app is live since v0.1.0 (2026-11-23): every schema change is a new migration, checked by
 `npm run db:check-migrations` (`D-450`, `D-665`). Checked on the live site on 2026-12-21: the
 https redirect, deep links, a real 404 for a missing asset, the security and caching headers,
-compression, and "Confirm email" on in the hosted project. The hosted API bounds neither a 10 MB
-body nor 300 quick calls from one address; what to do about it is open (`Q-280`, `Q-281`).
+compression, and "Confirm email" on in the hosted project. The API's own limits on
+request size and anonymous calls (`D-673`) are to be checked there once their migration is pushed
+(`docs/deployment.md`, step 6).
 
 ## Working in this repository
 

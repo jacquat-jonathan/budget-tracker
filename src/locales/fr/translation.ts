@@ -55,6 +55,7 @@ const core: Omit<Translation, LazyKey> = {
   userMenu: {
     open: '{{identity}}. Menu du compte',
     signOut: 'Se déconnecter',
+    version: 'Version {{version}}',
     fallbackName: 'Compte',
   },
   language: {
@@ -272,6 +273,10 @@ const core: Omit<Translation, LazyKey> = {
         'Le budget est occupé par une autre importation : rien n’a été écrit. Renvoyez la même partie.',
       call_cancelled:
         'L’importation a pris trop de temps et a été annulée : rien n’a été écrit. Renvoyez la même partie.',
+      request_too_large:
+        'C’est trop de données à envoyer en une fois. Envoyez-les en plus petites parties.',
+      length_required: 'La requête n’indiquait pas la taille de ses données. Renvoyez-la.',
+      too_many_calls: 'Trop d’appels depuis cette adresse. Attendez une minute et réessayez.',
       budget_not_found: 'Ce budget n’existe plus, ou vous n’en êtes plus membre.',
       income_not_found: 'Ce revenu n’existe plus.',
       period_not_found: 'Cette période n’existe plus.',

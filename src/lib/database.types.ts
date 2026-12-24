@@ -1040,7 +1040,7 @@ isOneToOne: false
                   ]
                 },"debt_totals": {
                   Row: {
-                    "budget_id": string,"owing_count": number | null,"remaining_total": number | null
+                    "budget_id": string,"owing_count": number,"remaining_total": number
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1230,7 +1230,7 @@ isOneToOne: false
                   ]
                 },"transaction_list": {
                   Row: {
-                    "amount": number,"bank_transaction_id": string | null,"budget_id": string,"category_id": string | null,"category_name": string | null,"charge_date": string | null,"created_at": string,"date": string,"debt_ended": boolean | null,"debt_id": string | null,"debt_name": string | null,"description": string | null,"details": Json | null,"id": string,"import_batch_id": string | null,"import_source": string | null,"in_to_categorise": boolean | null,"kind": Database["public"]['Enums']["transaction_kind"],"merchant": string | null,"merchant_key": string | null,"parent_category_id": string | null,"parent_category_name": string | null,"period_id": string | null,"recorded_by": string | null,"recorded_by_name": string | null,"review_state": Database["public"]['Enums']["review_state"],"revision": number,"subscription_id": string | null,"subscription_name": string | null,"transfer_id": string | null,"transfer_name": string | null,"transfer_occurrence_date": string | null,"transfer_occurrence_kind": Database["public"]['Enums']["transfer_occurrence_kind"] | null,"transfer_occurrence_seq": number | null,"updated_at": string
+                    "amount": number,"bank_transaction_id": string | null,"budget_id": string,"category_id": string | null,"category_name": string | null,"charge_date": string | null,"created_at": string,"date": string,"debt_ended": boolean,"debt_id": string | null,"debt_name": string | null,"description": string | null,"details": Json | null,"id": string,"import_batch_id": string | null,"import_source": string | null,"in_to_categorise": boolean,"kind": Database["public"]['Enums']["transaction_kind"],"merchant": string | null,"merchant_key": string | null,"parent_category_id": string | null,"parent_category_name": string | null,"period_id": string | null,"recorded_by": string | null,"recorded_by_name": string | null,"review_state": Database["public"]['Enums']["review_state"],"revision": number,"subscription_id": string | null,"subscription_name": string | null,"transfer_id": string | null,"transfer_name": string | null,"transfer_occurrence_date": string | null,"transfer_occurrence_kind": Database["public"]['Enums']["transfer_occurrence_kind"] | null,"transfer_occurrence_seq": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1298,7 +1298,7 @@ isOneToOne: false
                   ]
                 },"transfer_overview": {
                   Row: {
-                    "amount": number,"budget_id": string,"cadence": Database["public"]['Enums']["subscription_cadence"] | null,"category_id": string | null,"category_name": string | null,"created_at": string,"day_of_month": number | null,"end_seq": number | null,"first_date": string | null,"first_seq": number,"follows_primary": boolean | null,"from_account_id": string,"from_account_name": string,"has_history": boolean | null,"id": string,"income_id": string | null,"income_name": string | null,"is_active": boolean | null,"is_automatic": boolean,"monthly_amount": number | null,"name": string,"next_due_date": string | null,"offset_days": number | null,"parent_category_id": string | null,"parent_category_name": string | null,"removal_deletes": boolean | null,"revision": number,"schedule": Database["public"]['Enums']["transfer_schedule"],"starts_on": string,"starts_seq": number,"terms_from_seq": number,"to_account_id": string,"to_account_name": string,"transaction_count": number | null,"updated_at": string,"weekend_rule": Database["public"]['Enums']["weekend_rule"] | null
+                    "amount": number,"budget_id": string,"cadence": Database["public"]['Enums']["subscription_cadence"] | null,"category_id": string | null,"category_name": string | null,"created_at": string,"day_of_month": number | null,"end_seq": number | null,"first_date": string | null,"first_seq": number,"follows_primary": boolean | null,"from_account_id": string,"from_account_name": string,"has_history": boolean | null,"id": string,"income_id": string | null,"income_name": string | null,"is_active": boolean | null,"is_automatic": boolean,"monthly_amount": number | null,"name": string,"next_due_date": string | null,"offset_days": number | null,"parent_category_id": string | null,"parent_category_name": string | null,"removal_deletes": boolean | null,"revision": number,"schedule": Database["public"]['Enums']["transfer_schedule"],"starts_on": string,"starts_seq": number,"terms_from_seq": number,"to_account_id": string,"to_account_name": string,"transaction_count": number,"updated_at": string,"weekend_rule": Database["public"]['Enums']["weekend_rule"] | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1347,7 +1347,7 @@ isOneToOne: false
 "charge_date": string | null,
 "created_at": string,
 "date": string,
-"debt_ended": boolean | null,
+"debt_ended": boolean,
 "debt_id": string | null,
 "debt_name": string | null,
 "description": string | null,
@@ -1355,7 +1355,7 @@ isOneToOne: false
 "id": string,
 "import_batch_id": string | null,
 "import_source": string | null,
-"in_to_categorise": boolean | null,
+"in_to_categorise": boolean,
 "kind": Database["public"]['Enums']["transaction_kind"],
 "merchant": string | null,
 "merchant_key": string | null,
@@ -1426,6 +1426,9 @@ isOneToOne: false
 "categorise_imports":
 { Args: { "p_budget_id": string,"p_category_id": string,"p_expected_revisions": (number)[],"p_transaction_ids": (string)[] }; Returns: number
                            },
+"check_request":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "close_account":
 { Args: { "p_account_id": string,"p_expected_revision": number,"p_from_period_id"?: string }; Returns: string
                            },
@@ -1439,7 +1442,7 @@ isOneToOne: false
 "charge_date": string | null,
 "created_at": string,
 "date": string,
-"debt_ended": boolean | null,
+"debt_ended": boolean,
 "debt_id": string | null,
 "debt_name": string | null,
 "description": string | null,
@@ -1447,7 +1450,7 @@ isOneToOne: false
 "id": string,
 "import_batch_id": string | null,
 "import_source": string | null,
-"in_to_categorise": boolean | null,
+"in_to_categorise": boolean,
 "kind": Database["public"]['Enums']["transaction_kind"],
 "merchant": string | null,
 "merchant_key": string | null,
@@ -1488,7 +1491,7 @@ isOneToOne: false
 "charge_date": string | null,
 "created_at": string,
 "date": string,
-"debt_ended": boolean | null,
+"debt_ended": boolean,
 "debt_id": string | null,
 "debt_name": string | null,
 "description": string | null,
@@ -1496,7 +1499,7 @@ isOneToOne: false
 "id": string,
 "import_batch_id": string | null,
 "import_source": string | null,
-"in_to_categorise": boolean | null,
+"in_to_categorise": boolean,
 "kind": Database["public"]['Enums']["transaction_kind"],
 "merchant": string | null,
 "merchant_key": string | null,
@@ -1701,7 +1704,7 @@ isOneToOne: false
 "terms_from_seq": number,
 "to_account_id": string,
 "to_account_name": string,
-"transaction_count": number | null,
+"transaction_count": number,
 "updated_at": string,
 "weekend_rule": Database["public"]['Enums']["weekend_rule"] | null
             }[]
@@ -1991,7 +1994,7 @@ isOneToOne: false
 "charge_date": string | null,
 "created_at": string,
 "date": string,
-"debt_ended": boolean | null,
+"debt_ended": boolean,
 "debt_id": string | null,
 "debt_name": string | null,
 "description": string | null,
@@ -1999,7 +2002,7 @@ isOneToOne: false
 "id": string,
 "import_batch_id": string | null,
 "import_source": string | null,
-"in_to_categorise": boolean | null,
+"in_to_categorise": boolean,
 "kind": Database["public"]['Enums']["transaction_kind"],
 "merchant": string | null,
 "merchant_key": string | null,
@@ -2043,7 +2046,7 @@ isOneToOne: false
 "charge_date": string | null,
 "created_at": string,
 "date": string,
-"debt_ended": boolean | null,
+"debt_ended": boolean,
 "debt_id": string | null,
 "debt_name": string | null,
 "description": string | null,
@@ -2051,7 +2054,7 @@ isOneToOne: false
 "id": string,
 "import_batch_id": string | null,
 "import_source": string | null,
-"in_to_categorise": boolean | null,
+"in_to_categorise": boolean,
 "kind": Database["public"]['Enums']["transaction_kind"],
 "merchant": string | null,
 "merchant_key": string | null,
@@ -2187,7 +2190,7 @@ isOneToOne: false
 "charge_date": string | null,
 "created_at": string,
 "date": string,
-"debt_ended": boolean | null,
+"debt_ended": boolean,
 "debt_id": string | null,
 "debt_name": string | null,
 "description": string | null,
@@ -2195,7 +2198,7 @@ isOneToOne: false
 "id": string,
 "import_batch_id": string | null,
 "import_source": string | null,
-"in_to_categorise": boolean | null,
+"in_to_categorise": boolean,
 "kind": Database["public"]['Enums']["transaction_kind"],
 "merchant": string | null,
 "merchant_key": string | null,
@@ -2657,7 +2660,7 @@ isOneToOne: false
 "charge_date": string | null,
 "created_at": string,
 "date": string,
-"debt_ended": boolean | null,
+"debt_ended": boolean,
 "debt_id": string | null,
 "debt_name": string | null,
 "description": string | null,
@@ -2665,7 +2668,7 @@ isOneToOne: false
 "id": string,
 "import_batch_id": string | null,
 "import_source": string | null,
-"in_to_categorise": boolean | null,
+"in_to_categorise": boolean,
 "kind": Database["public"]['Enums']["transaction_kind"],
 "merchant": string | null,
 "merchant_key": string | null,
@@ -2726,7 +2729,7 @@ isOneToOne: false
 "terms_from_seq": number,
 "to_account_id": string,
 "to_account_name": string,
-"transaction_count": number | null,
+"transaction_count": number,
 "updated_at": string,
 "weekend_rule": Database["public"]['Enums']["weekend_rule"] | null
             }[]

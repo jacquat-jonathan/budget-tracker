@@ -51,7 +51,6 @@ export function readTransfer(row: TransferRead): Transfer {
     follows_primary: row.follows_primary === true,
     has_history: row.has_history === true,
     removal_deletes: row.removal_deletes === true,
-    transaction_count: row.transaction_count ?? 0,
     monthly_amount: row.monthly_amount ?? row.amount,
     cadence: (row.cadence as TransferCadence | null) ?? null,
   }

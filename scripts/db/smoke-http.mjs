@@ -1070,4 +1070,32 @@ check(
 const after = (await get(alice, `period_summaries?budget_id=eq.${budget}&order=seq`)).body
 check(after.length === periods.length - 1, 'exactly one period was merged', after)
 
+// --- limits before the database works (R-SECURITY-346, R-SECURITY-347) ------------------
+const visitorCall = async (rows, address) => {
+  const response = await fetch(`${url}/rest/v1/rpc/import_with_token`, {
+    method: 'POST',
+    headers: { apikey: anon, 'content-type': 'application/json', 'x-forwarded-for': address },
+    body: JSON.stringify({ p_token: 'bti_none', p_batch_id: 'x', p_chunk: '1', p_rows: rows }),
+  })
+  return { status: response.status, body: await response.json() }
+}
+const large = await visitorCall([{ pad: 'x'.repeat(4_000_000) }], '203.0.113.1')
+check(
+  large.status === 413 && refused(large, 'request_too_large'),
+  'a request above 3 MB is refused with 413',
+  large,
+)
+// more than two minutes' worth, so that a change of minute on the way does not matter
+const burst = await Promise.all(Array.from({ length: 150 }, () => visitorCall([], '203.0.113.2')))
+check(
+  burst.some((res) => refused(res, 'invalid_token')) &&
+    burst.some((res) => res.status === 429 && refused(res, 'too_many_calls')),
+  'many calls a minute without a session are answered 429',
+  burst.map((res) => res.status),
+)
+check(
+  refused(await visitorCall([], '203.0.113.3'), 'invalid_token'),
+  'another address is still answered',
+)
+
 console.log(`all ${checks} checks passed against ${url}`)
