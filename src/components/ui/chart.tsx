@@ -273,6 +273,8 @@ function ChartLegendContent({
   className,
   hideIcon = false,
   payload,
+  // Deprecated in Recharts 3.10 for `position`, but still what it passes to a legend's content.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
   verticalAlign = "bottom",
   nameKey,
 }: React.ComponentProps<"div"> & {
